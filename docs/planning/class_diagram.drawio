@@ -1,6 +1,6 @@
-<mxfile host="app.diagrams.net">
+<mxfile host="Electron">
   <diagram name="Page-1" id="ySC_LHPj2X45apnoCky2">
-    <mxGraphModel dx="2693" dy="1740" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+    <mxGraphModel dx="1883" dy="615" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -56,10 +56,10 @@
           <mxGeometry height="70" width="160" y="50" as="geometry" />
         </mxCell>
         <mxCell id="JJW9r_WUwdEvTcGf7WMu-24" parent="1" style="swimlane;childLayout=stackLayout;horizontal=1;startSize=50;horizontalStack=0;rounded=1;fontSize=14;fontStyle=0;strokeWidth=2;resizeParent=0;resizeLast=1;shadow=0;dashed=0;align=center;arcSize=4;whiteSpace=wrap;html=1;" value="FlowAnalysis" vertex="1">
-          <mxGeometry height="120" width="160" x="265" y="1020" as="geometry" />
+          <mxGeometry height="160" width="295" x="265" y="1020" as="geometry" />
         </mxCell>
-        <mxCell id="JJW9r_WUwdEvTcGf7WMu-25" parent="JJW9r_WUwdEvTcGf7WMu-24" style="align=left;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;fontSize=12;verticalAlign=top;rotatable=0;part=1;html=1;whiteSpace=wrap;" value="+ Date&lt;div&gt;+ RecordedWaterSpeed&lt;br&gt;&lt;/div&gt;" vertex="1">
-          <mxGeometry height="70" width="160" y="50" as="geometry" />
+        <mxCell id="JJW9r_WUwdEvTcGf7WMu-25" parent="JJW9r_WUwdEvTcGf7WMu-24" style="align=left;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;fontSize=12;verticalAlign=top;rotatable=0;part=1;html=1;whiteSpace=wrap;" value="+ Date&lt;div&gt;+ RecordedWaterSpeed&lt;br&gt;&lt;/div&gt;&lt;div&gt;+ WidthSampleSite&lt;/div&gt;&lt;div&gt;+ HeightSampleSite&lt;/div&gt;&lt;div&gt;+ SampleSiteSection&lt;/div&gt;" vertex="1">
+          <mxGeometry height="110" width="295" y="50" as="geometry" />
         </mxCell>
         <mxCell id="JJW9r_WUwdEvTcGf7WMu-31" edge="1" parent="1" source="JJW9r_WUwdEvTcGf7WMu-16" style="endArrow=diamondThin;endFill=1;endSize=24;html=1;rounded=0;defaultLabelBackgroundColor=page;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="JJW9r_WUwdEvTcGf7WMu-21" value="">
           <mxGeometry relative="1" width="160" as="geometry">

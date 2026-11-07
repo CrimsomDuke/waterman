@@ -1,0 +1,42 @@
+version: '3.8'
+
+services:
+  db_media:
+    image: postgres:16-alpine
+    container_name: mgs_postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: db_media
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_media_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -p 5432 -U postgres"]
+      interval: 3s
+      timeout: 30s
+      retries: 5
+      start_period: 30s
+
+  media_service:
+    build:
+      context: ./media-gateway-service
+      dockerfile: Dockerfile
+    container_name: mgs_service
+    ports:
+      - "5001:5001"
+    environment:
+      - DATABASE_URL=host=db_media user=postgres password=postgres dbname=db_media port=5432 sslmode=disable
+      - STORAGE_PATH=/app/local_storage
+      - SERVICE_BASE_URL=http://localhost:5001
+      - PORT=5001
+    volumes:
+      - media_storage_volume:/app/local_storage
+    depends_on:
+      db_media:
+        condition: service_healthy
+
+volumes:
+  postgres_media_data:
+  media_storage_volume:
