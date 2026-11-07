@@ -8,9 +8,9 @@ import (
 	"github.com/joho/godotenv"
 )
 
-// @title           Media Gateway Service API
+// @title           Waterman API
 // @version         1.0
-// @description     Local media storage proxy and metadata manager.
+// @description     Waterman API System for managin water reseearch data.
 // @BasePath        /api/v1
 func main() {
 
