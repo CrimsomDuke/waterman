@@ -20,6 +20,13 @@ func NewMediaController(mediaService services.IMediaFileService) *MediaControlle
 	}
 }
 
+func (c *MediaController) RegisterRoutes(g *gin.RouterGroup) {
+	g.POST("/media", c.Upload)
+	g.GET("/media/:id", c.ServeFile)
+	g.GET("/media", c.List)
+	g.DELETE("/media/:id", c.Delete)
+}
+
 // POST /api/v1/media
 
 // Upload godoc
@@ -86,11 +93,15 @@ func (c *MediaController) ServeFile(ctx *gin.Context) {
 
 // GET /api/v1/media
 
-// List godoc
+// Getall  godoc
 // @Summary 	List media files
-// @Description  Lists media files with optional search and pagination.
+// @Description Lists media files with optional search and pagination.
 // @Tags 		Media
 // @Produce 	json
+// @Param 		searchTerm query string false "Search term for filtering media files"
+// @Param 		pageNumber query int false "Page number for pagination" default(1)
+// @Param 		pageSize query int false "Page size for pagination" default(10)
+// @Router 		/media [get]
 func (c *MediaController) List(ctx *gin.Context) {
 	searchTerm := ctx.Query("searchTerm")
 	pageNumber, _ := strconv.Atoi(ctx.DefaultQuery("pageNumber", "1"))
