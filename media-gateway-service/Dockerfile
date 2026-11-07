@@ -1,27 +1,27 @@
 
-FROM golang:1.26 as builder
+## STAGE 1: Build the Go application
+FROM golang:1.24 as builder
 
 WORKDIR /app
 
-ARG DATABASE_URL
-ARG STORAGE_PATH
-ARG SERVICE_BASE_URL
-ARG PORT
-
-ENV DATABASE_URL=$DATABASE_URL
-ENV STORAGE_PATH=$STORAGE_PATH
-ENV SERVICE_BASE_URL=$SERVICE_BASE_URL
-ENV PORT=$PORT
+#wE NEED this shit for fetching Go packages
+RUN apk add --no-cache git ca-certificates
 
 COPY go.mod go.sum ./
-RUN go mod download
+RUN go download mod || go mod download
 
-#install goose clie
+COPY . .   
 
-RUN go install github.com/pressly/goose/v3/cmd/goose@latest
+#bUIld statically linked binary for Linux
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -o media-gateway-service ./main.go
 
-COPY . .
+## STAGE 2: Create a minimal Docker image
+FROM alpine:latest
 
-EXPOSE 5001
+WORKDIR /app
 
-RUN go build -o media-gateway-service main.go
+RUN apk add --no-cache ca-certificates tzdata
+
+RUN mkdir -p /app/local_storage
+
+COPY --from=builder /app/media-gateway-service .
