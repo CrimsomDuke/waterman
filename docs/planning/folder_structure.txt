@@ -1,0 +1,24 @@
+.
+├── db
+│   └── migrations
+└── internals
+    ├── application
+    │   ├── dtos
+    │   ├── mappers
+    │   └── services
+    ├── domain
+    │   ├── enums
+    │   ├── models
+    │   │   ├── auth
+    │   │   ├── classifier
+    │   │   ├── researchs
+    │   │   └── waterbodies
+    │   ├── repositories
+    │   └── utils
+    │       └── wrappers
+    ├── infrastructure
+    │   ├── repositories
+    │   └── services
+    └── presentation
+        ├── api_routes
+        └── controllers
