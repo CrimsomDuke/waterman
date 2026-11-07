@@ -4,30 +4,78 @@ import (
 	"log"
 	"os"
 
-	"crimsomlabs.com/waterman/db"
-	"crimsomlabs.com/waterman/internals/infrastructure/repositories"
+	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
+
+	"crimsomlabs.com/waterman/db"
+	"crimsomlabs.com/waterman/internals/application/services"
+	"crimsomlabs.com/waterman/internals/infrastructure/repositories"
+	"crimsomlabs.com/waterman/internals/presentation/controllers"
 )
 
 func main() {
-
-	// Loads variables from .env file if it exists
+	// 1. Attempt to load local .env file (optional for dev)
 	if err := godotenv.Load(); err != nil {
-		log.Panic("No .env file found, using system environment variables")
+		log.Println("[MGS Config] No .env file found; using environment/default settings.")
 	}
 
-	dsn := os.Getenv("DATABASE_URL")
-	if dsn == "" {
-		dsn = "host=localhost user=postgres password=postgres dbname=db_media port=5432 sslmode=disable"
+	// 2. Load Environment Configurations with fallback defaults
+	dsn := getEnv("DATABASE_URL", "host=localhost user=postgres password=postgres dbname=db_media port=5432 sslmode=disable")
+	storageDir := getEnv("STORAGE_PATH", "./local_storage")
+	baseURL := getEnv("SERVICE_BASE_URL", "http://localhost:5000")
+	port := getEnv("PORT", "5000")
+
+	// Ensure local storage volume directory exists on disk
+	if err := os.MkdirAll(storageDir, 0755); err != nil {
+		log.Fatalf("[MGS Storage] Failed to create storage directory: %v", err)
 	}
 
-	// 1. Initialize DB and run embedded Goose migrations
+	// 3. Initialize Database & Run Embedded Goose Migrations
 	gormDB, err := db.InitDB(dsn)
 	if err != nil {
-		log.Fatalf("Failed to initialize database: %v", err)
+		log.Fatalf("[MGS Database] Initialization failed: %v", err)
 	}
 
-	// 2. Initialize Repository
+	// -------------------------------------------------------------
+	// 4. ONION ARCHITECTURE DEPENDENCY INJECTION TREE
+	// -------------------------------------------------------------
+
+	// Infrastructure Layer
 	mediaRepo := repositories.NewMediaFileRepository(gormDB)
 
+	// Application Layer (Injects Repository)
+	mediaService := services.NewMediaFileService(mediaRepo, storageDir, baseURL)
+
+	// Presentation Layer (Injects Service)
+	mediaController := controllers.NewMediaController(mediaService)
+
+	// -------------------------------------------------------------
+	// 5. GIN ROUTER CONFIGURATION
+	// -------------------------------------------------------------
+	r := gin.Default()
+
+	// Set maximum multipart memory limit for file uploads (32 MB)
+	r.MaxMultipartMemory = 32 << 20
+
+	api := r.Group("/api/v1")
+	{
+		api.POST("/media", mediaController.Upload)
+		api.GET("/media/:id", mediaController.ServeFile)
+		api.GET("/media", mediaController.List)
+		api.DELETE("/media/:id", mediaController.Delete)
+	}
+
+	// 6. Start HTTP Server
+	log.Printf("[Media Gateway Service] Server starting on port :%s", port)
+	if err := r.Run(":" + port); err != nil {
+		log.Fatalf("[MGS Server] Launch failed: %v", err)
+	}
+}
+
+// Helper function to read environment variables with fallbacks
+func getEnv(key, fallback string) string {
+	if val, ok := os.LookupEnv(key); ok && val != "" {
+		return val
+	}
+	return fallback
 }
