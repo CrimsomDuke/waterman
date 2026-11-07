@@ -12,4 +12,6 @@ RUN go install github.com/pressly/goose/v3/cmd/goose@latest
 
 COPY . .
 
+EXPOSE 5001
+
 RUN go build -o media-gateway-service ./cmd/main.go
