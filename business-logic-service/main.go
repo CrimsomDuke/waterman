@@ -21,7 +21,7 @@ func main() {
 		log.Println("[BLS Config] No .env file found; using environment/default settings.")
 	}
 
-	dsn := getEnv("DATABASE_URL", "host=localhost user=postgres password=postgres dbname=db_media port=5432 sslmode=disable")
+	dsn := getEnv("DATABASE_URL", "host=localhost user=postgres password=postgres dbname=waterman_db port=5432 sslmode=disable")
 
 	gormDB, err := db.InitDB(dsn)
 	if err != nil {

@@ -13,6 +13,7 @@ type User struct {
 	Username      string              `gorm:"size:100;not null;unique" json:"username"`
 	FirstName     string              `gorm:"size:100;not null" json:"first_name"`
 	LastName      string              `gorm:"size:100;not null" json:"last_name"`
+	PasswordHash  string              `gorm:"size:255;not null" json:"-"`
 	CreationDate  time.Time           `gorm:"autoCreateTime" json:"creation_date"`
 	LastLoginDate *time.Time          `json:"last_login_date"`
 	Researchers   []models.Researcher `gorm:"foreignKey:UserID" json:"researchers,omitempty"`
