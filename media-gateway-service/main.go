@@ -11,6 +11,12 @@ import (
 	"crimsomlabs.com/waterman/internals/application/services"
 	"crimsomlabs.com/waterman/internals/infrastructure/repositories"
 	"crimsomlabs.com/waterman/internals/presentation/controllers"
+
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
+
+	// Blank import required to register docs with swagger handler:
+	_ "crimsomlabs.com/waterman/docs"
 )
 
 // @title           Media Gateway Service API
@@ -60,6 +66,8 @@ func main() {
 
 	// Set maximum multipart memory limit for file uploads (32 MB)
 	r.MaxMultipartMemory = 32 << 20
+
+	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 
 	api := r.Group("/api/v1")
 	{
