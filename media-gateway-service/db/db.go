@@ -33,7 +33,7 @@ func InitDB(dsn string) (*gorm.DB, error) {
 	// 3. Configure Goose to use the embedded file system
 	goose.SetBaseFS(embedMigrations)
 	if err := goose.SetDialect("postgres"); err != nil {
-		return nil, fmt.fmt.Errorf("failed to set goose dialect: %w", err)
+		return nil, fmt.Errorf("failed to set goose dialect: %w", err)
 	}
 
 	// 4. Run migrations sequentially
