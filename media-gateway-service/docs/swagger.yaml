@@ -1,0 +1,122 @@
+basePath: /api/v1
+definitions:
+  dtos.UploadMediaResponse:
+    properties:
+      id:
+        type: string
+      url:
+        type: string
+    type: object
+  wrappers.BaseResult-any:
+    properties:
+      data: {}
+      errorMessage:
+        type: string
+      success:
+        type: boolean
+    type: object
+  wrappers.BaseResult-bool:
+    properties:
+      data:
+        type: boolean
+      errorMessage:
+        type: string
+      success:
+        type: boolean
+    type: object
+  wrappers.BaseResult-dtos_UploadMediaResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dtos.UploadMediaResponse'
+      errorMessage:
+        type: string
+      success:
+        type: boolean
+    type: object
+info:
+  contact: {}
+  description: Local media storage proxy and metadata manager.
+  title: Media Gateway Service API
+  version: "1.0"
+paths:
+  /media:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Uploads a media file to the server and returns its metadata.
+      parameters:
+      - description: Media file to upload
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_UploadMediaResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      summary: Upload a media file
+      tags:
+      - Media
+  /media/{id}:
+    delete:
+      description: Deletes the media file with the given ID.
+      parameters:
+      - description: Media file ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-bool'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      summary: Delete a media file
+      tags:
+      - Media
+    get:
+      description: Serves the media file with the given ID.
+      parameters:
+      - description: Media file ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      summary: Serve a media file
+      tags:
+      - Media
+swagger: "2.0"

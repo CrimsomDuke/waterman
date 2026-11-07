@@ -21,6 +21,18 @@ func NewMediaController(mediaService services.IMediaFileService) *MediaControlle
 }
 
 // POST /api/v1/media
+
+// Upload godoc
+// @Summary 	Upload a media file
+// @Description  Uploads a media file to the server and returns its metadata.
+// @Tags 		Media
+// @Accept 		multipart/form-data
+// @Produce 	json
+// @Param 		file formData file true "Media file to upload"
+// @Success 	201 {object} wrappers.BaseResult[dtos.UploadMediaResponse]
+// @Failure 	400 {object} wrappers.BaseResult[any]
+// @Failure 	500 {object} wrappers.BaseResult[any]
+// @Router 		/media [post]
 func (c *MediaController) Upload(ctx *gin.Context) {
 	fileHeader, err := ctx.FormFile("file")
 	if err != nil {
@@ -45,6 +57,16 @@ func (c *MediaController) Upload(ctx *gin.Context) {
 }
 
 // GET /api/v1/media/:id
+// ServeFile godoc
+// @Summary 	Serve a media file
+// @Description  Serves the media file with the given ID.
+// @Tags 		Media
+// @Produce 	application/octet-stream
+// @Param 		id path string true "Media file ID"
+// @Success 	200 {file} file
+// @Failure 	404 {object} wrappers.BaseResult[any]
+// @Failure 	500 {object} wrappers.BaseResult[any]
+// @Router 		/media/{id} [get]
 func (c *MediaController) ServeFile(ctx *gin.Context) {
 	id := ctx.Param("id")
 
@@ -63,6 +85,12 @@ func (c *MediaController) ServeFile(ctx *gin.Context) {
 }
 
 // GET /api/v1/media
+
+// List godoc
+// @Summary 	List media files
+// @Description  Lists media files with optional search and pagination.
+// @Tags 		Media
+// @Produce 	json
 func (c *MediaController) List(ctx *gin.Context) {
 	searchTerm := ctx.Query("searchTerm")
 	pageNumber, _ := strconv.Atoi(ctx.DefaultQuery("pageNumber", "1"))
@@ -75,6 +103,16 @@ func (c *MediaController) List(ctx *gin.Context) {
 }
 
 // DELETE /api/v1/media/:id
+
+// Delete godoc
+// @Summary 	Delete a media file
+// @Description  Deletes the media file with the given ID.
+// @Tags 		Media
+// @Param 		id path string true "Media file ID"
+// @Success 	200 {object} wrappers.BaseResult[bool]
+// @Failure 	404 {object} wrappers.BaseResult[any]
+// @Failure 	500 {object} wrappers.BaseResult[any]
+// @Router 		/media/{id} [delete]
 func (c *MediaController) Delete(ctx *gin.Context) {
 	id := ctx.Param("id")
 

@@ -13,6 +13,10 @@ import (
 	"crimsomlabs.com/waterman/internals/presentation/controllers"
 )
 
+// @title           Media Gateway Service API
+// @version         1.0
+// @description     Local media storage proxy and metadata manager.
+// @BasePath        /api/v1
 func main() {
 	// 1. Attempt to load local .env file (optional for dev)
 	if err := godotenv.Load(); err != nil {
@@ -22,8 +26,8 @@ func main() {
 	// 2. Load Environment Configurations with fallback defaults
 	dsn := getEnv("DATABASE_URL", "host=localhost user=postgres password=postgres dbname=db_media port=5432 sslmode=disable")
 	storageDir := getEnv("STORAGE_PATH", "./local_storage")
-	baseURL := getEnv("SERVICE_BASE_URL", "http://localhost:5000")
-	port := getEnv("PORT", "5000")
+	baseURL := getEnv("SERVICE_BASE_URL", "http://localhost:5001")
+	port := getEnv("PORT", "5001")
 
 	// Ensure local storage volume directory exists on disk
 	if err := os.MkdirAll(storageDir, 0755); err != nil {
