@@ -16,4 +16,5 @@ type WaterBody struct {
 	Width       float64                    `gorm:"type:numeric(10,2)" json:"width"`
 	Height      float64                    `gorm:"type:numeric(10,2)" json:"height"`
 	Researches  []models.WaterBodyResearch `gorm:"foreignKey:WaterBodyID" json:"researches,omitempty"`
+	Media       []WaterBodyMedia           `gorm:"foreignKey:WaterBodyID" json:"media,omitempty"`
 }

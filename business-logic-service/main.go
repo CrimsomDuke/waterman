@@ -3,17 +3,26 @@ package main
 import (
 	"log"
 	"os"
+	"strconv"
+
+	"github.com/gin-gonic/gin"
+	"github.com/joho/godotenv"
 
 	db "crimsomlabs.com/waterman/backend/db"
-	"github.com/joho/godotenv"
+	"crimsomlabs.com/waterman/backend/internals/application/services"
+	"crimsomlabs.com/waterman/backend/internals/infrastructure/repositories"
+	"crimsomlabs.com/waterman/backend/internals/infrastructure/seeder"
+	infraservices "crimsomlabs.com/waterman/backend/internals/infrastructure/services"
+	"crimsomlabs.com/waterman/backend/internals/presentation/api_routes"
+	"crimsomlabs.com/waterman/backend/internals/presentation/controllers"
+	"crimsomlabs.com/waterman/backend/internals/presentation/middlewares"
 )
 
 // @title           Waterman API
 // @version         1.0
-// @description     Waterman API System for managin water reseearch data.
+// @description     Waterman API System for managing water research data.
 // @BasePath        /api/v1
 func main() {
-
 	log.SetPrefix("[BLS] ")
 
 	// 1. Attempt to load local .env file (optional for dev)
@@ -21,15 +30,63 @@ func main() {
 		log.Println("[BLS Config] No .env file found; using environment/default settings.")
 	}
 
+	port := getEnv("PORT", "5000")
+	mediaGatewayURL := getEnv("MEDIA_GATEWAY_URL", "http://localhost:5001")
+	jwtSecret := os.Getenv("JWT_SECRET")
+	jwtExpirationSeconds := parseSeconds(getEnv("JWT_EXPIRATION", "3600"), 3600)
+	seedAdminUsername := os.Getenv("SEED_ADMIN_USERNAME")
+	seedAdminPassword := os.Getenv("SEED_ADMIN_PASSWORD")
+
+	if jwtSecret == "" {
+		log.Fatal("[BLS Config] JWT_SECRET is not set; refusing to start.")
+	}
+
+	// 2. Database bootstrap (runs pending Goose migrations)
 	dsn := getEnv("DATABASE_URL", "host=localhost user=postgres password=postgres dbname=waterman_db port=5432 sslmode=disable")
 
 	gormDB, err := db.InitDB(dsn)
 	if err != nil {
-		log.Fatalf(" Initialization failed: %v", err)
+		log.Fatalf("[BLS Database] Initialization failed: %v", err)
+	}
+	log.Println("[BLS Database] Initialized successfully")
+
+	// 3. Idempotent base data seeding (roles + optional initial admin)
+	if err := seeder.SeedBaseData(gormDB, seedAdminUsername, seedAdminPassword); err != nil {
+		log.Printf("[BLS Seeder] Base data seeding failed: %v", err)
 	}
 
-	log.Println("[BLS] Database initialized successfully:", gormDB)
+	// 4. Dependency Injection (central hub)
 
+	// Infrastructure Layer
+	userRepo := repositories.NewUserRepository(gormDB)
+	roleRepo := repositories.NewRoleRepository(gormDB)
+	researcherRepo := repositories.NewResearcherRepository(gormDB)
+	tokenService := infraservices.NewTokenService(jwtSecret, jwtExpirationSeconds)
+	mediaService := infraservices.NewMediaService(mediaGatewayURL)
+
+	// Application Layer
+	authService := services.NewAuthService(userRepo, roleRepo, researcherRepo, tokenService)
+	userService := services.NewUserService(userRepo, roleRepo, researcherRepo)
+
+	_ = mediaService // Media endpoints are wired in a future iteration
+
+	// Presentation Layer
+	authMiddleware := middlewares.NewAuthMiddleware(tokenService)
+	authController := controllers.NewAuthController(authService)
+	userController := controllers.NewUserController(userService)
+
+	// 5. HTTP server bootstrap
+	r := gin.Default()
+
+	// Set maximum multipart memory limit for proxied file uploads (32 MB)
+	r.MaxMultipartMemory = 32 << 20
+
+	api_routes.RegisterControllers(r, authController, userController, authMiddleware)
+
+	log.Printf("[Business Logic Service] Server starting on port :%s", port)
+	if err := r.Run(":" + port); err != nil {
+		log.Fatalf("[BLS Server] Launch failed: %v", err)
+	}
 }
 
 // Helper function to read environment variables with fallbacks
@@ -38,4 +95,13 @@ func getEnv(key, fallback string) string {
 		return val
 	}
 	return fallback
+}
+
+// parseSeconds parses an integer-seconds string, falling back on failure
+func parseSeconds(value string, fallback int64) int64 {
+	seconds, err := strconv.ParseInt(value, 10, 64)
+	if err != nil || seconds <= 0 {
+		return fallback
+	}
+	return seconds
 }

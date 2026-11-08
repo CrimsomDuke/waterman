@@ -16,5 +16,6 @@ type User struct {
 	PasswordHash  string              `gorm:"size:255;not null" json:"-"`
 	CreationDate  time.Time           `gorm:"autoCreateTime" json:"creation_date"`
 	LastLoginDate *time.Time          `json:"last_login_date"`
+	Role          Role                `gorm:"foreignKey:RoleID" json:"role,omitempty"`
 	Researchers   []models.Researcher `gorm:"foreignKey:UserID" json:"researchers,omitempty"`
 }

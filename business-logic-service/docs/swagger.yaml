@@ -1,0 +1,328 @@
+basePath: /api/v1
+definitions:
+  dtos.CreateUserRequest:
+    properties:
+      first_name:
+        type: string
+      last_name:
+        type: string
+      password:
+        type: string
+      role_name:
+        type: string
+      username:
+        type: string
+    type: object
+  dtos.LoginRequest:
+    properties:
+      password:
+        type: string
+      username:
+        type: string
+    type: object
+  dtos.LoginResponse:
+    properties:
+      token:
+        type: string
+      user:
+        $ref: '#/definitions/dtos.UserResponse'
+    type: object
+  dtos.UpdateUserRequest:
+    properties:
+      first_name:
+        type: string
+      last_name:
+        type: string
+    type: object
+  dtos.UserResponse:
+    properties:
+      creation_date:
+        type: string
+      first_name:
+        type: string
+      id:
+        type: string
+      last_login_date:
+        type: string
+      last_name:
+        type: string
+      role_name:
+        type: string
+      username:
+        type: string
+    type: object
+  wrappers.BaseResult-any:
+    properties:
+      data: {}
+      errorMessage:
+        type: string
+      success:
+        type: boolean
+    type: object
+  wrappers.BaseResult-bool:
+    properties:
+      data:
+        type: boolean
+      errorMessage:
+        type: string
+      success:
+        type: boolean
+    type: object
+  wrappers.BaseResult-dtos_LoginResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dtos.LoginResponse'
+      errorMessage:
+        type: string
+      success:
+        type: boolean
+    type: object
+  wrappers.BaseResult-dtos_UserResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dtos.UserResponse'
+      errorMessage:
+        type: string
+      success:
+        type: boolean
+    type: object
+  wrappers.PagedResult-dtos_UserResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/dtos.UserResponse'
+        type: array
+      errorMessage:
+        type: string
+      pageNumber:
+        type: integer
+      pageSize:
+        type: integer
+      success:
+        type: boolean
+      totalCount:
+        format: int64
+        type: integer
+    type: object
+info:
+  contact: {}
+  description: Waterman API System for managing water research data.
+  title: Waterman API
+  version: "1.0"
+paths:
+  /auth/login:
+    post:
+      consumes:
+      - application/json
+      description: Verifies credentials and returns a signed JWT with the user identity.
+      parameters:
+      - description: User credentials
+        in: body
+        name: login
+        required: true
+        schema:
+          $ref: '#/definitions/dtos.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_LoginResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      summary: User login
+      tags:
+      - Auth
+  /users:
+    get:
+      description: Returns a paginated list of users, omitting password hashes.
+      parameters:
+      - description: Search term for filtering users
+        in: query
+        name: searchTerm
+        type: string
+      - default: 1
+        description: Page number for pagination
+        in: query
+        name: pageNumber
+        type: integer
+      - default: 10
+        description: Page size for pagination
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.PagedResult-dtos_UserResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: List users (Admin)
+      tags:
+      - Users
+    post:
+      consumes:
+      - application/json
+      description: Creates a new user (admin or technician). Technicians get an associated
+        researcher record.
+      parameters:
+      - description: New user payload
+        in: body
+        name: user
+        required: true
+        schema:
+          $ref: '#/definitions/dtos.CreateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_UserResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Create a user (Admin)
+      tags:
+      - Users
+  /users/{id}:
+    delete:
+      description: Deletes a user. Technicians linked to existing field researches
+        are protected.
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-bool'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Delete a user (Admin)
+      tags:
+      - Users
+    get:
+      description: Returns the user with the given ID, omitting the password hash.
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_UserResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Get a user by ID (Admin)
+      tags:
+      - Users
+    put:
+      consumes:
+      - application/json
+      description: Updates the first and last name of a user (and its researcher record
+        if applicable).
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Updated profile payload
+        in: body
+        name: user
+        required: true
+        schema:
+          $ref: '#/definitions/dtos.UpdateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_UserResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Update a user profile (Admin)
+      tags:
+      - Users
+swagger: "2.0"
