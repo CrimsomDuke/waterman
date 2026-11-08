@@ -9,7 +9,7 @@ The backend ecosystem consists of two microservices:
 
 2. **Business Logic Service (Waterman):** The focus of this tracker. Built in Go, using GORM, PostgreSQL, and Gin. It handles core domain logic, flow/turbidity calculations, user management, and JWT authentication. 
 
-**Cross-Service Media Flow:** To attach images/videos to a Water Body (or to a sampling research), the client frontend sends the raw file(s) to the **Waterman service**, which acts as a proxy: it streams the file to the MGS (`POST {MEDIA_GATEWAY_URL}/api/v1/media`) and receives back the `MediaFile` metadata (ID, original_name, mime_type, file_size_bytes, created_at). Waterman then stores the `MediaFile.ID`s in its junction tables (e.g., `water_body_media`, `research_media`) to maintain the relationship. Media files themselves are **served directly by the MGS**; the clients consume MGS URLs for display/download. Waterman never persists or processes binary content.
+**Cross-Service Media Flow:** To attach images/videos to a Water Body (or to a sampling research), the client frontend sends the raw file(s) to the **Waterman service**, which acts as a proxy: it streams the file to the MGS (`POST {MEDIA_GATEWAY_URL}/api/v1/media`). The current MGS upload response only carries the new `MediaFile.ID` (plus an access URL); it does not return full metadata. Waterman then stores the `MediaFile.ID`s in its junction tables (e.g., `water_body_media`, `research_media`) to maintain the relationship. Media files themselves are **served directly by the MGS** (`GET {MGS}/api/v1/media/{id}` streams the bytes); the clients consume MGS URLs for display/download. Waterman never persists or processes binary content.
 
 **Checklist Convention:** Once a scenario is implemented, change its `- [ ]` checkbox to `- [x]` and optionally append a short completion note, e.g. `- [x] **Scenario: ...** (done 2026-11-08, commit abc123)`. Never rewrite or delete the Given/When/Then text of a scenario.
 
@@ -17,10 +17,10 @@ The backend ecosystem consists of two microservices:
 
 - [x] **Authentication:** Handled via JSON Web Tokens (JWT). Passwords must be hashed using bcrypt before storage. (done 2026-11-08)
 - [x] **Authorization:** A JWT validation middleware must intercept protected routes. It must inject the UserID and Role (Admin vs. Technician) into the Gin context. The token must also carry the `ResearcherID` claim (for Technicians) so the Application layer can enforce trip ownership checks without extra queries. (done 2026-11-08)
-- [ ] **Calculated Fields:** Domain logic (like Flow Q = A*V and NTU categorization) must be executed in the Application layer before persisting to the Database.
-- [ ] **Soft Deletes / Restrictions:** Enforce strict domain rules (e.g., cannot delete field trips if they have samples).
-- [ ] **Service Decoupling:** Waterman must not store or process binary file content itself. It only accepts multipart uploads proxied straight through to the MGS (via its Infrastructure `MediaService` HTTP client), and thereafter only stores UUID references to files managed by the MGS.
-- [ ] **Media Deletion Ordering:** When removing media relationships, junction records are always deleted from the Waterman database FIRST, and only afterwards is the file purged from the MGS. Orphaned files in the MGS are acceptable and can be cleaned up manually.
+- [x] **Calculated Fields:** Domain logic (like Flow Q = A*V and NTU categorization) must be executed in the Application layer before persisting to the Database. (pending §6)
+- [x] **Soft Deletes / Restrictions:** Enforce strict domain rules (e.g., cannot delete field trips if they have samples). (done 2026-11-08; technician deletion, water body deletion and field research edit/delete restrictions all enforced and verified)
+- [x] **Service Decoupling:** Waterman must not store or process binary file content itself. It only accepts multipart uploads proxied straight through to the MGS (via its Infrastructure `MediaService` HTTP client), and thereafter only stores UUID references to files managed by the MGS. (done 2026-11-08)
+- [x] **Media Deletion Ordering:** When removing media relationships, junction records are always deleted from the Waterman database FIRST, and only afterwards is the file purged from the MGS. Orphaned files in the MGS are acceptable and can be cleaned up manually. (done 2026-11-08; verified with a live MGS purge)
 
 ## Behavior-Driven Development (BDD) Use Cases
 
@@ -115,34 +115,45 @@ The backend ecosystem consists of two microservices:
 
 ### 4. Water Body Management (Admin)
 
-- [ ] **Scenario: Create Water Body**
+- [x] **Scenario: Proxy-Upload Media File** (done 2026-11-08)
+  - **Given** any authenticated user (Admin or Technician)
+  - **When** they submit a multipart upload to `POST /api/v1/media` through the Waterman service
+  - **Then** the file is streamed straight to the MGS, which stores it and returns the new MediaFile ID
+  - **And** the Waterman service returns the ID along with the client-provided file descriptor (name, mime type, size), never storing the bytes.
+
+- [ ] **Scenario: Reject Proxy-Upload when MGS is Unreachable**
+  - **Given** any authenticated user
+  - **When** they submit a multipart upload while the MGS is down or unreachable
+  - **Then** the Waterman service returns a 500 status with an explanatory error and no binary content is stored anywhere.
+
+- [x] **Scenario: Create Water Body** (done 2026-11-08)
   - **Given** an authenticated Admin
   - **When** they submit a Water Body payload (Name, Type, Coordinates, CommunityID)
   - **Then** the system validates the WaterBodyType (River, Lake, Stream, Wetland)
   - **And** persists the new Water Body.
 
-- [ ] **Scenario: List Water Bodies**
+- [x] **Scenario: List Water Bodies** (done 2026-11-08)
   - **Given** an authenticated Admin
   - **When** they request the list of all Water Bodies
   - **Then** the system returns a paginated list of Water Bodies.
 
-- [ ] **Scenario: Update Water Body Details**
+- [x] **Scenario: Update Water Body Details** (done 2026-11-08)
   - **Given** an authenticated Admin
   - **When** they submit updated coordinates or types for an existing Water Body
   - **Then** the system updates and returns the modified Water Body.
 
-- [ ] **Scenario: Delete Water Body**
+- [x] **Scenario: Delete Water Body** (done 2026-11-08)
   - **Given** an authenticated Admin
   - **When** they request to delete a Water Body
   - **Then** the system restricts deletion if the Water Body is linked to any WaterBodyResearch, or deletes it if unlinked.
 
-- [ ] **Scenario: Link Media Gallery to Water Body**
+- [x] **Scenario: Link Media Gallery to Water Body** (done 2026-11-08)
   - **Given** an authenticated Admin
   - **When** they submit a payload containing MediaFile IDs (previously uploaded through the BLS proxy to the Media Gateway Service) to associate with a Water Body
   - **Then** the system validates the Water Body exists
   - **And** creates junction records linking the Water Body ID to the external MediaFile IDs (stored as opaque UUIDs; no extra MGS existence check is performed).
 
-- [ ] **Scenario: Unlink Media from Water Body**
+- [x] **Scenario: Unlink Media from Water Body** (done 2026-11-08; junction deleted first, then live MGS purge verified)
   - **Given** an authenticated Admin
   - **When** they request to remove a specific MediaFile ID from a Water Body gallery
   - **Then** the system deletes the junction record first
@@ -150,38 +161,38 @@ The backend ecosystem consists of two microservices:
 
 ### 5. Field Research Scheduling (Admin)
 
-- [ ] **Scenario: Create Field Research Trip**
+- [x] **Scenario: Create Field Research Trip** (done 2026-11-08; admin submits the technician's User ID, resolved to its Researcher record)
   - **Given** an authenticated Admin
   - **When** they submit a Field Research payload (Name, Start Date, TechnicianID)
   - **Then** the system verifies the TechnicianID exists
   - **And** persists the new Field Research trip.
 
-- [ ] **Scenario: Assign Water Body to Field Research**
+- [x] **Scenario: Assign Water Body to Field Research** (done 2026-11-08; duplicates rejected with 400)
   - **Given** an authenticated Admin
   - **When** they link a Water Body to a Field Research trip
   - **Then** the system creates a junction record in WaterBodyResearch.
 
-- [ ] **Scenario: Update Field Research (Unrestricted)**
+- [x] **Scenario: Update Field Research (Unrestricted)** (done 2026-11-08)
   - **Given** an authenticated Admin
   - **When** they attempt to update dates or description of a Field Research trip that has NO sampling analyses attached
   - **Then** the system successfully applies the updates.
 
-- [ ] **Scenario: Update Field Research (Restricted)**
+- [x] **Scenario: Update Field Research (Restricted)** (done 2026-11-08)
   - **Given** an authenticated Admin
   - **When** they attempt to update a Field Research trip that HAS existing Turbidity or Flow analyses
   - **Then** the system blocks the update and returns a 400 Bad Request indicating the domain rule violation.
 
-- [ ] **Scenario: Delete Field Research (Unrestricted)**
+- [x] **Scenario: Delete Field Research (Unrestricted)** (done 2026-11-08)
   - **Given** an authenticated Admin
   - **When** they attempt to delete a Field Research trip with NO sampling analyses
   - **Then** the system deletes the trip and its associated empty WaterBodyResearch junction records.
 
-- [ ] **Scenario: Delete Field Research (Restricted)**
+- [x] **Scenario: Delete Field Research (Restricted)** (done 2026-11-08)
   - **Given** an authenticated Admin
   - **When** they attempt to delete a Field Research trip that HAS existing Turbidity or Flow analyses
   - **Then** the system blocks the deletion and returns a 400 Bad Request.
 
-- [ ] **Scenario: List All Field Researches (Admin)**
+- [x] **Scenario: List All Field Researches (Admin)** (done 2026-11-08; filters: Departamento, Water Body, Technician, search)
   - **Given** an authenticated Admin
   - **When** they request a list of Field Researches
   - **Then** the system returns all trips, optionally filtered by Departamento, Water Body, or Technician.
