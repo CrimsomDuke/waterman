@@ -139,3 +139,26 @@ func (c *MediaController) Delete(ctx *gin.Context) {
 
 	ctx.JSON(http.StatusOK, result)
 }
+
+// Delete godoc
+// @Summary 	Gets media files by IDs
+// @Description  Retrieves media files with the given IDs.
+// @Tags 		Media
+// @Param 		ids query []string true "List of media file IDs"
+// @Success 	200 {object} wrappers.PagedResult[*models.MediaFile]
+// @Router 		/media?ids=[] [get]
+func (c *MediaController) GetByIDs(ctx *gin.Context) {
+	ids := ctx.QueryArray("ids")
+	if len(ids) == 0 {
+		ctx.JSON(http.StatusBadRequest, wrappers.NewErrorBaseResult[any]("No IDs provided"))
+		return
+	}
+
+	result, err := c.mediaService.GetByIDs(ids)
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, wrappers.NewErrorBaseResult[any](err.Error()))
+		return
+	}
+
+	ctx.JSON(http.StatusOK, result)
+}

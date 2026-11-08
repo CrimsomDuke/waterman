@@ -16,6 +16,7 @@ import (
 type IMediaFileService interface {
 	Upload(fileStream io.Reader, originalFilename string, mimeType string, fileSize int64) wrappers.BaseResult[dtos.UploadMediaResponse]
 	GetByID(id string) wrappers.BaseResult[*models.MediaFile]
+	GetByIDs(ids []string) (wrappers.PagedResult[*models.MediaFile], error)
 	List(searchQuery *wrappers.SearchQuery) wrappers.PagedResult[*models.MediaFile]
 	Delete(id string) wrappers.BaseResult[bool]
 }
@@ -123,4 +124,12 @@ func (s *mediaFileService) Delete(id string) wrappers.BaseResult[bool] {
 	_ = os.Remove(media.StoragePath)
 
 	return wrappers.NewSuccessBaseResult(true)
+}
+
+func (s *mediaFileService) GetByIDs(ids []string) (wrappers.PagedResult[*models.MediaFile], error) {
+	if len(ids) == 0 {
+		return wrappers.NewErrorPagedResult[*models.MediaFile](1, 0, "no IDs provided"), nil
+	}
+
+	return s.mediaRepo.GetByIDs(ids)
 }

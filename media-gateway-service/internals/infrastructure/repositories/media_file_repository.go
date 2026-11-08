@@ -95,3 +95,24 @@ func (r *mediaFileRepository) Update(id string, mediaFile *models.MediaFile) err
 func (r *mediaFileRepository) Delete(id string) error {
 	return r.db.Delete(&models.MediaFile{}, "id = ?", id).Error
 }
+func (r *mediaFileRepository) GetByIDs(ids []string) (wrappers.PagedResult[*models.MediaFile], error) {
+	var mediaFiles []*models.MediaFile
+	err := r.db.Where("id IN ?", ids).Find(&mediaFiles).Error
+	if err != nil {
+		return wrappers.PagedResult[*models.MediaFile]{
+			Data:       nil,
+			TotalCount: 0,
+			PageNumber: 1,
+			PageSize:   len(ids),
+			Success:    false,
+		}, err
+	}
+	return wrappers.PagedResult[*models.MediaFile]{
+		Data:         mediaFiles,
+		TotalCount:   int64(len(ids)),
+		PageNumber:   1,
+		PageSize:     len(ids),
+		Success:      true,
+		ErrorMessage: nil,
+	}, nil
+}
