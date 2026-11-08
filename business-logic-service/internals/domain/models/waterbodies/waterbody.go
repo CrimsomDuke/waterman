@@ -13,8 +13,8 @@ type WaterBody struct {
 	Type        enums.WaterBodyType        `gorm:"size:50;not null" json:"type"`
 	Long        float64                    `gorm:"type:numeric(10,7);not null" json:"long"`
 	Lat         float64                    `gorm:"type:numeric(10,7);not null" json:"lat"`
-	Width       float64                    `gorm:"type:numeric(10,2)" json:"width"`
-	Height      float64                    `gorm:"type:numeric(10,2)" json:"height"`
+	Width       *float64                   `gorm:"type:numeric(10,2)" json:"width"`
+	Height      *float64                   `gorm:"type:numeric(10,2)" json:"height"`
 	Researches  []models.WaterBodyResearch `gorm:"foreignKey:WaterBodyID" json:"researches,omitempty"`
 	Media       []WaterBodyMedia           `gorm:"foreignKey:WaterBodyID" json:"media,omitempty"`
 }

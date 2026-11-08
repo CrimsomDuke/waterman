@@ -19,7 +19,6 @@ import (
 
 const (
 	mgsEndpointMedia   = "/api/v1/media"
-	mgsNotFoundMessage = "media file not found"
 	mgsUploadFileField = "file"
 	httpClientTimeout  = 60 * time.Second
 )
@@ -32,19 +31,11 @@ type mgsEnvelope[T any] struct {
 	ErrorMessage *string `json:"ErrorMessage"`
 }
 
-// mgsUploadResponse mirrors the MGS UploadMediaResponse DTO.
+// mgsUploadResponse mirrors the MGS UploadMediaResponse DTO. The current MGS
+// exposes only these two fields on upload; full metadata is not available.
 type mgsUploadResponse struct {
 	ID  string `json:"id"`
 	URL string `json:"url"`
-}
-
-// mgsMediaFileResponse mirrors the MGS MediaFile model JSON.
-type mgsMediaFileResponse struct {
-	ID            uuid.UUID `json:"id"`
-	OriginalName  string    `json:"original_name"`
-	MimeType      string    `json:"mime_type"`
-	FileSizeBytes int64     `json:"file_size_bytes"`
-	CreatedAt     time.Time `json:"created_at"`
 }
 
 type mgsMediaService struct {
@@ -115,58 +106,14 @@ func (s *mgsMediaService) SaveMediaFile(ctx context.Context, fileStream io.Reade
 		return nil, errors.New("MGS upload was not successful")
 	}
 
-	createdID, err := uuid.Parse(uploadEnvelope.Data.ID)
+	mediaID, err := uuid.Parse(uploadEnvelope.Data.ID)
 	if err != nil {
 		return nil, fmt.Errorf("MGS returned a malformed media ID: %w", err)
 	}
 
-	// The MGS only returns {id, url} on upload; fetch the full metadata right
-	// after so callers receive a complete MediaFileMetadata. If the metadata
-	// fetch fails, the ID is still valid, so return the partial metadata.
-	metadata, err := s.GetMediaFile(ctx, createdID)
-	if err != nil {
-		return &domservices.MediaFileMetadata{ID: createdID}, nil
-	}
-
-	return metadata, nil
-}
-
-func (s *mgsMediaService) GetMediaFile(ctx context.Context, mediaID uuid.UUID) (*domservices.MediaFileMetadata, error) {
-	mediaURL := fmt.Sprintf("%s%s/%s", s.baseURL, mgsEndpointMedia, mediaID)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, mediaURL, nil)
-	if err != nil {
-		return nil, fmt.Errorf("failed to build MGS get request: %w", err)
-	}
-
-	resp, err := s.client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("failed to reach the MGS: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode == http.StatusNotFound {
-		return nil, errors.New(mgsNotFoundMessage)
-	}
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		return nil, fmt.Errorf("MGS get failed with status %d: %s", resp.StatusCode, string(body))
-	}
-
-	var mediaEnvelope mgsEnvelope[mgsMediaFileResponse]
-	if err := json.NewDecoder(resp.Body).Decode(&mediaEnvelope); err != nil {
-		return nil, fmt.Errorf("failed to decode MGS get response: %w", err)
-	}
-	if !mediaEnvelope.Success {
-		return nil, errors.New("MGS media retrieval was not successful")
-	}
-
-	return &domservices.MediaFileMetadata{
-		ID:            mediaEnvelope.Data.ID,
-		OriginalName:  mediaEnvelope.Data.OriginalName,
-		MimeType:      mediaEnvelope.Data.MimeType,
-		FileSizeBytes: mediaEnvelope.Data.FileSizeBytes,
-		CreatedAt:     mediaEnvelope.Data.CreatedAt,
-	}, nil
+	// The current MGS upload response only carries the ID (and an access URL);
+	// the rest of the metadata is unknown to the BLS.
+	return &domservices.MediaFileMetadata{ID: mediaID}, nil
 }
 
 func (s *mgsMediaService) DeleteMediaFile(ctx context.Context, mediaID uuid.UUID) error {

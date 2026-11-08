@@ -67,6 +67,8 @@ func main() {
 	roleRepo := repositories.NewRoleRepository(gormDB)
 	researcherRepo := repositories.NewResearcherRepository(gormDB)
 	locationRepo := repositories.NewLocationRepository(gormDB)
+	waterBodyRepo := repositories.NewWaterBodyRepository(gormDB)
+	fieldResearchRepo := repositories.NewFieldResearchRepository(gormDB)
 	tokenService := infraservices.NewTokenService(jwtSecret, jwtExpirationSeconds)
 	mediaService := infraservices.NewMediaService(mediaGatewayURL)
 
@@ -74,14 +76,18 @@ func main() {
 	authService := services.NewAuthService(userRepo, roleRepo, researcherRepo, tokenService)
 	userService := services.NewUserService(userRepo, roleRepo, researcherRepo)
 	locationService := services.NewLocationService(locationRepo)
-
-	_ = mediaService // Media endpoints are wired in a future iteration
+	mediaFileService := services.NewMediaFileService(mediaService)
+	waterBodyService := services.NewWaterBodyService(waterBodyRepo, locationRepo, mediaService)
+	fieldResearchService := services.NewFieldResearchService(fieldResearchRepo, researcherRepo, userRepo, waterBodyRepo)
 
 	// Presentation Layer
 	authMiddleware := middlewares.NewAuthMiddleware(tokenService)
 	authController := controllers.NewAuthController(authService)
 	userController := controllers.NewUserController(userService)
 	locationController := controllers.NewLocationController(locationService)
+	mediaController := controllers.NewMediaController(mediaFileService)
+	waterBodyController := controllers.NewWaterBodyController(waterBodyService)
+	fieldResearchController := controllers.NewFieldResearchController(fieldResearchService)
 
 	// 5. HTTP server bootstrap
 	r := gin.Default()
@@ -89,7 +95,7 @@ func main() {
 	// Set maximum multipart memory limit for proxied file uploads (32 MB)
 	r.MaxMultipartMemory = 32 << 20
 
-	api_routes.RegisterControllers(r, authController, userController, locationController, authMiddleware)
+	api_routes.RegisterControllers(r, authController, userController, locationController, mediaController, waterBodyController, fieldResearchController, authMiddleware)
 
 	log.Printf("[Business Logic Service] Server starting on port :%s", port)
 	if err := r.Run(":" + port); err != nil {

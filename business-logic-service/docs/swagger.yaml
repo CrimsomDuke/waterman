@@ -1,5 +1,10 @@
 basePath: /api/v1
 definitions:
+  dtos.AssignWaterBodyRequest:
+    properties:
+      water_body_id:
+        type: string
+    type: object
   dtos.CommunityResponse:
     properties:
       id:
@@ -19,6 +24,17 @@ definitions:
   dtos.CreateDepartamentoRequest:
     properties:
       name:
+        type: string
+    type: object
+  dtos.CreateFieldResearchRequest:
+    properties:
+      description:
+        type: string
+      name:
+        type: string
+      start_date:
+        type: string
+      technician_id:
         type: string
     type: object
   dtos.CreateMunicipioRequest:
@@ -41,12 +57,59 @@ definitions:
       username:
         type: string
     type: object
+  dtos.CreateWaterBodyRequest:
+    properties:
+      community_id:
+        type: string
+      height:
+        type: number
+      lat:
+        type: number
+      long:
+        type: number
+      name:
+        type: string
+      type:
+        description: RIVER, STREAM, LAKE, WETLAND
+        type: string
+      width:
+        type: number
+    type: object
   dtos.DepartamentoResponse:
     properties:
       id:
         type: string
       name:
         type: string
+    type: object
+  dtos.FieldResearchResponse:
+    properties:
+      description:
+        type: string
+      end_date:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      researcher_id:
+        type: string
+      start_date:
+        type: string
+      water_body_ids:
+        items:
+          type: string
+        type: array
+    type: object
+  dtos.LinkMediaRequest:
+    properties:
+      media_ids:
+        items:
+          type: string
+        minItems: 1
+        type: array
+    required:
+    - media_ids
     type: object
   dtos.LoginRequest:
     properties:
@@ -71,11 +134,52 @@ definitions:
       name:
         type: string
     type: object
+  dtos.UpdateFieldResearchRequest:
+    properties:
+      description:
+        type: string
+      end_date:
+        type: string
+      name:
+        type: string
+      start_date:
+        type: string
+    type: object
   dtos.UpdateUserRequest:
     properties:
       first_name:
         type: string
       last_name:
+        type: string
+    type: object
+  dtos.UpdateWaterBodyRequest:
+    properties:
+      community_id:
+        type: string
+      height:
+        type: number
+      lat:
+        type: number
+      long:
+        type: number
+      name:
+        type: string
+      type:
+        type: string
+      width:
+        type: number
+    type: object
+  dtos.UploadedMediaResponse:
+    properties:
+      created_at:
+        type: string
+      file_size_bytes:
+        type: integer
+      id:
+        type: string
+      mime_type:
+        type: string
+      original_name:
         type: string
     type: object
   dtos.UserResponse:
@@ -94,6 +198,34 @@ definitions:
         type: string
       username:
         type: string
+    type: object
+  dtos.WaterBodyMediaListResponse:
+    properties:
+      media_ids:
+        items:
+          type: string
+        type: array
+      water_body_id:
+        type: string
+    type: object
+  dtos.WaterBodyResponse:
+    properties:
+      community_id:
+        type: string
+      height:
+        type: number
+      id:
+        type: string
+      lat:
+        type: number
+      long:
+        type: number
+      name:
+        type: string
+      type:
+        type: string
+      width:
+        type: number
     type: object
   wrappers.BaseResult-any:
     properties:
@@ -130,6 +262,15 @@ definitions:
       success:
         type: boolean
     type: object
+  wrappers.BaseResult-dtos_FieldResearchResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dtos.FieldResearchResponse'
+      errorMessage:
+        type: string
+      success:
+        type: boolean
+    type: object
   wrappers.BaseResult-dtos_LoginResponse:
     properties:
       data:
@@ -148,10 +289,37 @@ definitions:
       success:
         type: boolean
     type: object
+  wrappers.BaseResult-dtos_UploadedMediaResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dtos.UploadedMediaResponse'
+      errorMessage:
+        type: string
+      success:
+        type: boolean
+    type: object
   wrappers.BaseResult-dtos_UserResponse:
     properties:
       data:
         $ref: '#/definitions/dtos.UserResponse'
+      errorMessage:
+        type: string
+      success:
+        type: boolean
+    type: object
+  wrappers.BaseResult-dtos_WaterBodyMediaListResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dtos.WaterBodyMediaListResponse'
+      errorMessage:
+        type: string
+      success:
+        type: boolean
+    type: object
+  wrappers.BaseResult-dtos_WaterBodyResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dtos.WaterBodyResponse'
       errorMessage:
         type: string
       success:
@@ -193,6 +361,24 @@ definitions:
         format: int64
         type: integer
     type: object
+  wrappers.PagedResult-dtos_FieldResearchResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/dtos.FieldResearchResponse'
+        type: array
+      errorMessage:
+        type: string
+      pageNumber:
+        type: integer
+      pageSize:
+        type: integer
+      success:
+        type: boolean
+      totalCount:
+        format: int64
+        type: integer
+    type: object
   wrappers.PagedResult-dtos_MunicipioResponse:
     properties:
       data:
@@ -216,6 +402,24 @@ definitions:
       data:
         items:
           $ref: '#/definitions/dtos.UserResponse'
+        type: array
+      errorMessage:
+        type: string
+      pageNumber:
+        type: integer
+      pageSize:
+        type: integer
+      success:
+        type: boolean
+      totalCount:
+        format: int64
+        type: integer
+    type: object
+  wrappers.PagedResult-dtos_WaterBodyResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/dtos.WaterBodyResponse'
         type: array
       errorMessage:
         type: string
@@ -420,6 +624,264 @@ paths:
       summary: Create a Departamento (Admin)
       tags:
       - Locations
+  /field-researches:
+    get:
+      description: Returns all trips, optionally filtered by Departamento, Water Body
+        or Technician.
+      parameters:
+      - description: Departamento UUID filter
+        in: query
+        name: departamentoId
+        type: string
+      - description: Water Body UUID filter
+        in: query
+        name: waterBodyId
+        type: string
+      - description: Technician (User) UUID filter
+        in: query
+        name: technicianId
+        type: string
+      - description: Search term for filtering trips
+        in: query
+        name: searchTerm
+        type: string
+      - default: 1
+        description: Page number for pagination
+        in: query
+        name: pageNumber
+        type: integer
+      - default: 10
+        description: Page size for pagination
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.PagedResult-dtos_FieldResearchResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: List Field Researches (Admin)
+      tags:
+      - FieldResearches
+    post:
+      consumes:
+      - application/json
+      description: Schedules a trip assigned to an existing technician (Researcher).
+      parameters:
+      - description: Field Research payload
+        in: body
+        name: fieldResearch
+        required: true
+        schema:
+          $ref: '#/definitions/dtos.CreateFieldResearchRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_FieldResearchResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Create a Field Research trip (Admin)
+      tags:
+      - FieldResearches
+  /field-researches/{id}:
+    delete:
+      description: Deletes a trip and its empty WaterBodyResearch junction records;
+        blocked with 400 when sampling analyses exist.
+      parameters:
+      - description: Field Research ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-bool'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Delete a Field Research (Admin)
+      tags:
+      - FieldResearches
+    put:
+      consumes:
+      - application/json
+      description: Updates a trip; blocked with 400 when sampling analyses exist (domain
+        rule).
+      parameters:
+      - description: Field Research ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Field Research payload
+        in: body
+        name: fieldResearch
+        required: true
+        schema:
+          $ref: '#/definitions/dtos.UpdateFieldResearchRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_FieldResearchResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Update a Field Research (Admin)
+      tags:
+      - FieldResearches
+  /field-researches/{id}/water-bodies:
+    post:
+      consumes:
+      - application/json
+      description: Creates the WaterBodyResearch junction record linking both entities.
+      parameters:
+      - description: Field Research ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Assignment payload
+        in: body
+        name: assignment
+        required: true
+        schema:
+          $ref: '#/definitions/dtos.AssignWaterBodyRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_FieldResearchResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Assign a Water Body to a Field Research (Admin)
+      tags:
+      - FieldResearches
+  /media:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Proxies the file upload to the Media Gateway Service (MGS) and
+        returns the stored media metadata.
+      parameters:
+      - description: Media file to upload
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_UploadedMediaResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Upload a media file
+      tags:
+      - Media
   /municipios:
     get:
       description: Returns a paginated list of Municipios filtered by a DepartamentoID.
@@ -687,6 +1149,247 @@ paths:
       summary: Update a user profile (Admin)
       tags:
       - Users
+  /water-bodies:
+    get:
+      description: Returns a paginated list of Water Bodies with optional search.
+      parameters:
+      - description: Search term for filtering Water Bodies
+        in: query
+        name: searchTerm
+        type: string
+      - default: 1
+        description: Page number for pagination
+        in: query
+        name: pageNumber
+        type: integer
+      - default: 10
+        description: Page size for pagination
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.PagedResult-dtos_WaterBodyResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: List Water Bodies (Admin)
+      tags:
+      - WaterBodies
+    post:
+      consumes:
+      - application/json
+      description: Creates a Water Body after validating its type (RIVER, STREAM,
+        LAKE, WETLAND) and the CommunityID.
+      parameters:
+      - description: Water Body payload
+        in: body
+        name: waterBody
+        required: true
+        schema:
+          $ref: '#/definitions/dtos.CreateWaterBodyRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_WaterBodyResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Create a Water Body (Admin)
+      tags:
+      - WaterBodies
+  /water-bodies/{id}:
+    delete:
+      description: Deletes a Water Body if it has no WaterBodyResearch traces; otherwise
+        blocks the deletion.
+      parameters:
+      - description: Water Body ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-bool'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Delete a Water Body (Admin)
+      tags:
+      - WaterBodies
+    put:
+      consumes:
+      - application/json
+      description: Updates details of an existing Water Body (partial update semantics).
+      parameters:
+      - description: Water Body ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Water Body payload
+        in: body
+        name: waterBody
+        required: true
+        schema:
+          $ref: '#/definitions/dtos.UpdateWaterBodyRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_WaterBodyResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Update a Water Body (Admin)
+      tags:
+      - WaterBodies
+  /water-bodies/{id}/media:
+    post:
+      consumes:
+      - application/json
+      description: Associates already-uploaded MGS MediaFile IDs with a Water Body
+        gallery.
+      parameters:
+      - description: Water Body ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: MediaFile IDs payload
+        in: body
+        name: link
+        required: true
+        schema:
+          $ref: '#/definitions/dtos.LinkMediaRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_WaterBodyMediaListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Link media gallery to a Water Body (Admin)
+      tags:
+      - WaterBodies
+  /water-bodies/{id}/media/{mediaId}:
+    delete:
+      description: Removes the junction record first and then purges the file from
+        the MGS.
+      parameters:
+      - description: Water Body ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: MediaFile ID
+        in: path
+        name: mediaId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-bool'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Unlink media from a Water Body (Admin)
+      tags:
+      - WaterBodies
 securityDefinitions:
   BearerAuth:
     description: Type "Bearer" followed by a space and your JWT token.
