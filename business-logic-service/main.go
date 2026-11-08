@@ -22,6 +22,11 @@ import (
 // @version         1.0
 // @description     Waterman API System for managing water research data.
 // @BasePath        /api/v1
+//
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
+// @description Type "Bearer" followed by a space and your JWT token.
 func main() {
 	log.SetPrefix("[BLS] ")
 
