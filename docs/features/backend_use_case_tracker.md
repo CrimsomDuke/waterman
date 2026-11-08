@@ -9,97 +9,106 @@ The backend ecosystem consists of two microservices:
 
 2. **Business Logic Service (Waterman):** The focus of this tracker. Built in Go, using GORM, PostgreSQL, and Gin. It handles core domain logic, flow/turbidity calculations, user management, and JWT authentication. 
 
-**Cross-Service Media Flow:** To attach images/videos to a Water Body, the client frontend first uploads the raw files to the MGS. The MGS returns the new `MediaFile.ID`s. The client then sends a payload containing these IDs to the Waterman service, which stores them in a junction table (e.g., `water_body_media`) to maintain the relationship.
+**Cross-Service Media Flow:** To attach images/videos to a Water Body (or to a sampling research), the client frontend sends the raw file(s) to the **Waterman service**, which acts as a proxy: it streams the file to the MGS (`POST {MEDIA_GATEWAY_URL}/api/v1/media`) and receives back the `MediaFile` metadata (ID, original_name, mime_type, file_size_bytes, created_at). Waterman then stores the `MediaFile.ID`s in its junction tables (e.g., `water_body_media`, `research_media`) to maintain the relationship. Media files themselves are **served directly by the MGS**; the clients consume MGS URLs for display/download. Waterman never persists or processes binary content.
+
+**Checklist Convention:** Once a scenario is implemented, change its `- [ ]` checkbox to `- [x]` and optionally append a short completion note, e.g. `- [x] **Scenario: ...** (done 2026-11-08, commit abc123)`. Never rewrite or delete the Given/When/Then text of a scenario.
 
 ## Non-Functional Requirements (NFRs)
 
-- [ ] **Authentication:** Handled via JSON Web Tokens (JWT). Passwords must be hashed using bcrypt before storage.
-- [ ] **Authorization:** A JWT validation middleware must intercept protected routes. It must inject the UserID and Role (Admin vs. Technician) into the Gin context.
+- [x] **Authentication:** Handled via JSON Web Tokens (JWT). Passwords must be hashed using bcrypt before storage. (done 2026-11-08)
+- [x] **Authorization:** A JWT validation middleware must intercept protected routes. It must inject the UserID and Role (Admin vs. Technician) into the Gin context. The token must also carry the `ResearcherID` claim (for Technicians) so the Application layer can enforce trip ownership checks without extra queries. (done 2026-11-08)
 - [ ] **Calculated Fields:** Domain logic (like Flow Q = A*V and NTU categorization) must be executed in the Application layer before persisting to the Database.
 - [ ] **Soft Deletes / Restrictions:** Enforce strict domain rules (e.g., cannot delete field trips if they have samples).
-- [ ] **Service Decoupling:** Waterman must not process binary file uploads directly. It only stores UUID references to files managed by the MGS.
+- [ ] **Service Decoupling:** Waterman must not store or process binary file content itself. It only accepts multipart uploads proxied straight through to the MGS (via its Infrastructure `MediaService` HTTP client), and thereafter only stores UUID references to files managed by the MGS.
+- [ ] **Media Deletion Ordering:** When removing media relationships, junction records are always deleted from the Waterman database FIRST, and only afterwards is the file purged from the MGS. Orphaned files in the MGS are acceptable and can be cleaned up manually.
 
 ## Behavior-Driven Development (BDD) Use Cases
 
 ### 1. Authentication & Security
 
-- [ ] **Scenario: Token Generation (Login)**
+- [x] **Scenario: Token Generation (Login)** (done 2026-11-08)
   - **Given** a registered user with a valid username and password
   - **When** they request to login via the authentication endpoint
   - **Then** the system verifies the bcrypt password hash against the database
   - **And** generates a signed JWT containing their UserID and Role
   - **And** returns the token to the client.
 
-- [ ] **Scenario: Reject Invalid Login**
+- [x] **Scenario: Reject Invalid Login** (done 2026-11-08)
   - **Given** a user attempting to login
   - **When** they provide an incorrect password or non-existent username
   - **Then** the system rejects the request with a 401 Unauthorized status.
 
-- [ ] **Scenario: Middleware Token Validation (Success)**
+- [x] **Scenario: Middleware Token Validation (Success)** (done 2026-11-08)
   - **Given** a client making a request to a protected endpoint
   - **When** they include a valid, unexpired JWT in the Authorization header
   - **Then** the middleware decodes the token, attaches the user context to the request, and proceeds.
 
-- [ ] **Scenario: Middleware Token Validation (Failure)**
+- [x] **Scenario: Middleware Token Validation (Failure)** (done 2026-11-08)
   - **Given** a client making a request to a protected endpoint
   - **When** they include an expired, malformed, or missing JWT
   - **Then** the middleware aborts the request with a 401 Unauthorized status.
 
 ### 2. User & Role Management (Admin)
 
-- [ ] **Scenario: Create Admin User**
+- [x] **Scenario: Seed Initial Admin User** (done 2026-11-08)
+  - **Given** a fresh deployment with an empty users table
+  - **When** the service starts (bootstrap phase)
+  - **Then** the system creates the base Roles and an initial Admin user, whose credentials are provided via environment configuration
+  - **And** no duplicate is created if the Admin already exists.
+
+- [x] **Scenario: Create Admin User** (done 2026-11-08)
   - **Given** an authenticated Admin
   - **When** they submit a payload to create a new Admin user
   - **Then** the system hashes the password and persists the new User with the Admin RoleID.
 
-- [ ] **Scenario: Create Technician User**
+- [x] **Scenario: Create Technician User** (done 2026-11-08)
   - **Given** an authenticated Admin
   - **When** they submit a payload to create a new Technician user
   - **Then** the system hashes the password, persists the User with the Technician RoleID, and creates an associated Researcher record.
 
-- [ ] **Scenario: List All Users**
+- [x] **Scenario: List All Users** (done 2026-11-08)
   - **Given** an authenticated Admin
   - **When** they request the list of users
   - **Then** the system returns a paginated list of all users, omitting password hashes.
 
-- [ ] **Scenario: Update User Profile**
+- [x] **Scenario: Update User Profile** (done 2026-11-08)
   - **Given** an authenticated Admin
   - **When** they submit an update for a user's first name or last name
   - **Then** the system updates the User record and the associated Researcher record (if applicable).
 
-- [ ] **Scenario: Deactivate/Delete User**
+- [x] **Scenario: Deactivate/Delete User** (done 2026-11-08)
   - **Given** an authenticated Admin
   - **When** they request to delete or deactivate a user
   - **Then** the system restricts deletion if the user is a Technician linked to existing FieldResearches, or safely deletes/deactivates them otherwise.
 
 ### 3. Location Management (Admin)
 
-- [ ] **Scenario: Create Departamento**
+- [x] **Scenario: Create Departamento** (done 2026-11-08)
   - **Given** an authenticated Admin
   - **When** they submit a valid name for a Departamento
   - **Then** the system creates and returns the new Departamento.
 
-- [ ] **Scenario: List Departamentos**
+- [x] **Scenario: List Departamentos** (done 2026-11-08)
   - **Given** an authenticated Admin
   - **When** they request all Departamentos
   - **Then** the system returns a list of Departamentos.
 
-- [ ] **Scenario: Create Municipio**
+- [x] **Scenario: Create Municipio** (done 2026-11-08)
   - **Given** an authenticated Admin
   - **When** they submit a Municipio payload including a valid DepartamentoID
   - **Then** the system creates the Municipio linked to the Departamento.
 
-- [ ] **Scenario: List Municipios by Departamento**
+- [x] **Scenario: List Municipios by Departamento** (done 2026-11-08)
   - **Given** an authenticated Admin
   - **When** they request Municipios filtered by a specific DepartamentoID
   - **Then** the system returns the filtered list of Municipios.
 
-- [ ] **Scenario: Create Community**
+- [x] **Scenario: Create Community** (done 2026-11-08)
   - **Given** an authenticated Admin
   - **When** they submit a Community payload including a valid MunicipioID
   - **Then** the system creates the Community linked to the Municipio.
 
-- [ ] **Scenario: List Communities by Municipio**
+- [x] **Scenario: List Communities by Municipio** (done 2026-11-08)
   - **Given** an authenticated Admin
   - **When** they request Communities filtered by a specific MunicipioID
   - **Then** the system returns the filtered list of Communities.
@@ -129,14 +138,15 @@ The backend ecosystem consists of two microservices:
 
 - [ ] **Scenario: Link Media Gallery to Water Body**
   - **Given** an authenticated Admin
-  - **When** they submit an array of MediaFile IDs (generated by the Media Gateway Service) to associate with a Water Body
+  - **When** they submit a payload containing MediaFile IDs (previously uploaded through the BLS proxy to the Media Gateway Service) to associate with a Water Body
   - **Then** the system validates the Water Body exists
-  - **And** creates junction records linking the Water Body ID to the external MediaFile IDs.
+  - **And** creates junction records linking the Water Body ID to the external MediaFile IDs (stored as opaque UUIDs; no extra MGS existence check is performed).
 
 - [ ] **Scenario: Unlink Media from Water Body**
   - **Given** an authenticated Admin
   - **When** they request to remove a specific MediaFile ID from a Water Body gallery
-  - **Then** the system deletes the junction record (without deleting the actual file in the MGS).
+  - **Then** the system deletes the junction record first
+  - **And** only after the database deletion succeeds, it purges the file from the MGS.
 
 ### 5. Field Research Scheduling (Admin)
 
@@ -186,39 +196,47 @@ The backend ecosystem consists of two microservices:
 - [ ] **Scenario: Register Flow Analysis**
   - **Given** an authenticated Technician
   - **When** they submit a Flow Analysis payload (RecordedWaterSpeed, WidthSampleSite, HeightSampleSite) for a specific WaterBodyResearchID
-  - **Then** the system calculates SampleSiteSection (Area = Width * Height)
+  - **Then** the system verifies the WaterBodyResearch belongs to a Field Research trip assigned to the Technician's ResearcherID (rejecting with 403 Forbidden otherwise)
+  - **And** calculates SampleSiteSection (Area = Width * Height)
   - **And** calculates CalculatedFlowQ (Q = Area * Speed)
   - **And** persists the record.
 
 - [ ] **Scenario: Update Flow Analysis**
   - **Given** an authenticated Technician
-  - **When** they submit updated measurements for an existing Flow Analysis
+  - **When** they submit updated measurements for their own existing Flow Analysis
   - **Then** the system recalculates Area and FlowQ before persisting the updates.
 
 - [ ] **Scenario: Delete Flow Analysis**
   - **Given** an authenticated Technician or Admin
-  - **When** they request to delete a specific Flow Analysis record
+  - **When** they request to delete their own specific Flow Analysis record
   - **Then** the system removes the record from the database.
 
 - [ ] **Scenario: Register Turbidity Analysis**
   - **Given** an authenticated Technician
   - **When** they submit a Turbidity Analysis payload (NTU value, Date) for a specific WaterBodyResearchID
-  - **Then** the system validates the NTU payload and persists the record.
+  - **Then** the system verifies the WaterBodyResearch belongs to a Field Research trip assigned to the Technician's ResearcherID (rejecting with 403 Forbidden otherwise)
+  - **And** validates the NTU payload (non-negative numeric value) and persists the record.
 
 - [ ] **Scenario: Update Turbidity Analysis**
   - **Given** an authenticated Technician
-  - **When** they submit a corrected NTU value for an existing Turbidity Analysis
+  - **When** they submit a corrected NTU value for their own existing Turbidity Analysis
   - **Then** the system updates the record.
 
 - [ ] **Scenario: Delete Turbidity Analysis**
   - **Given** an authenticated Technician or Admin
-  - **When** they request to delete a specific Turbidity Analysis record
+  - **When** they request to delete their own specific Turbidity Analysis record
   - **Then** the system removes the record from the database.
 
 - [ ] **Scenario: Link Media Gallery to Sampling/Analysis**
   - **Given** an authenticated Technician
-  - **When** they submit an array of MediaFile IDs to associate with their field data (WaterBodyResearch)
-  - **Then** the system creates junction records mapping the WaterBodyResearch ID to the external MediaFile IDs.
+  - **When** they submit a payload containing MediaFile IDs (previously uploaded through the BLS proxy to the Media Gateway Service) to associate with their field data (their own WaterBodyResearch)
+  - **Then** the system creates junction records mapping the WaterBodyResearch ID to the external MediaFile IDs (stored as opaque UUIDs; no extra MGS existence check is performed).
+
+- [ ] **Scenario: Unlink Media from Sampling/Analysis**
+  - **Given** an authenticated Technician or Admin
+  - **When** they request to remove a specific MediaFile ID from their own WaterBodyResearch gallery
+  - **Then** the system deletes the junction record first
+  - **And** only after the database deletion succeeds, it purges the file from the MGS.
 
 ### 7. Review & Publishing (Admin)
 
@@ -230,7 +248,13 @@ The backend ecosystem consists of two microservices:
 - [ ] **Scenario: Publish Water Body Research**
   - **Given** an authenticated Admin
   - **When** they flag a WaterBodyResearch as published
-  - **Then** the system sets IsPublished to true, making its attached analyses visible on the public portal.
+  - **Then** the system verifies the WaterBodyResearch has at least ONE attached Flow or Turbidity analysis (rejecting with a 400 Bad Request otherwise)
+  - **And** sets IsPublished to true, making its attached analyses visible on the public portal.
+
+- [ ] **Scenario: Unpublish Water Body Research**
+  - **Given** an authenticated Admin
+  - **When** they flag a previously published WaterBodyResearch as unpublished
+  - **Then** the system sets IsPublished to false, removing its attached analyses from the public portal.
 
 ### 8. Public Portal (Read-Only)
 
