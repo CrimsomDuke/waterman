@@ -16,6 +16,7 @@ import (
 func RegisterControllers(r *gin.Engine,
 	authController *controllers.AuthController,
 	userController *controllers.UserController,
+	locationController *controllers.LocationController,
 	authMiddleware *middlewares.AuthMiddleware,
 ) {
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
@@ -32,4 +33,5 @@ func RegisterControllers(r *gin.Engine,
 
 	// Protected endpoints
 	userController.RegisterRoutes(api, authMiddleware)
+	locationController.RegisterRoutes(api, authMiddleware)
 }

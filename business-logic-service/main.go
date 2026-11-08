@@ -66,12 +66,14 @@ func main() {
 	userRepo := repositories.NewUserRepository(gormDB)
 	roleRepo := repositories.NewRoleRepository(gormDB)
 	researcherRepo := repositories.NewResearcherRepository(gormDB)
+	locationRepo := repositories.NewLocationRepository(gormDB)
 	tokenService := infraservices.NewTokenService(jwtSecret, jwtExpirationSeconds)
 	mediaService := infraservices.NewMediaService(mediaGatewayURL)
 
 	// Application Layer
 	authService := services.NewAuthService(userRepo, roleRepo, researcherRepo, tokenService)
 	userService := services.NewUserService(userRepo, roleRepo, researcherRepo)
+	locationService := services.NewLocationService(locationRepo)
 
 	_ = mediaService // Media endpoints are wired in a future iteration
 
@@ -79,6 +81,7 @@ func main() {
 	authMiddleware := middlewares.NewAuthMiddleware(tokenService)
 	authController := controllers.NewAuthController(authService)
 	userController := controllers.NewUserController(userService)
+	locationController := controllers.NewLocationController(locationService)
 
 	// 5. HTTP server bootstrap
 	r := gin.Default()
@@ -86,7 +89,7 @@ func main() {
 	// Set maximum multipart memory limit for proxied file uploads (32 MB)
 	r.MaxMultipartMemory = 32 << 20
 
-	api_routes.RegisterControllers(r, authController, userController, authMiddleware)
+	api_routes.RegisterControllers(r, authController, userController, locationController, authMiddleware)
 
 	log.Printf("[Business Logic Service] Server starting on port :%s", port)
 	if err := r.Run(":" + port); err != nil {

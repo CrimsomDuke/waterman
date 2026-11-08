@@ -1,5 +1,33 @@
 basePath: /api/v1
 definitions:
+  dtos.CommunityResponse:
+    properties:
+      id:
+        type: string
+      municipio_id:
+        type: string
+      name:
+        type: string
+    type: object
+  dtos.CreateCommunityRequest:
+    properties:
+      municipio_id:
+        type: string
+      name:
+        type: string
+    type: object
+  dtos.CreateDepartamentoRequest:
+    properties:
+      name:
+        type: string
+    type: object
+  dtos.CreateMunicipioRequest:
+    properties:
+      departamento_id:
+        type: string
+      name:
+        type: string
+    type: object
   dtos.CreateUserRequest:
     properties:
       first_name:
@@ -11,6 +39,13 @@ definitions:
       role_name:
         type: string
       username:
+        type: string
+    type: object
+  dtos.DepartamentoResponse:
+    properties:
+      id:
+        type: string
+      name:
         type: string
     type: object
   dtos.LoginRequest:
@@ -26,6 +61,15 @@ definitions:
         type: string
       user:
         $ref: '#/definitions/dtos.UserResponse'
+    type: object
+  dtos.MunicipioResponse:
+    properties:
+      departamento_id:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
     type: object
   dtos.UpdateUserRequest:
     properties:
@@ -68,10 +112,37 @@ definitions:
       success:
         type: boolean
     type: object
+  wrappers.BaseResult-dtos_CommunityResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dtos.CommunityResponse'
+      errorMessage:
+        type: string
+      success:
+        type: boolean
+    type: object
+  wrappers.BaseResult-dtos_DepartamentoResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dtos.DepartamentoResponse'
+      errorMessage:
+        type: string
+      success:
+        type: boolean
+    type: object
   wrappers.BaseResult-dtos_LoginResponse:
     properties:
       data:
         $ref: '#/definitions/dtos.LoginResponse'
+      errorMessage:
+        type: string
+      success:
+        type: boolean
+    type: object
+  wrappers.BaseResult-dtos_MunicipioResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dtos.MunicipioResponse'
       errorMessage:
         type: string
       success:
@@ -85,6 +156,60 @@ definitions:
         type: string
       success:
         type: boolean
+    type: object
+  wrappers.PagedResult-dtos_CommunityResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/dtos.CommunityResponse'
+        type: array
+      errorMessage:
+        type: string
+      pageNumber:
+        type: integer
+      pageSize:
+        type: integer
+      success:
+        type: boolean
+      totalCount:
+        format: int64
+        type: integer
+    type: object
+  wrappers.PagedResult-dtos_DepartamentoResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/dtos.DepartamentoResponse'
+        type: array
+      errorMessage:
+        type: string
+      pageNumber:
+        type: integer
+      pageSize:
+        type: integer
+      success:
+        type: boolean
+      totalCount:
+        format: int64
+        type: integer
+    type: object
+  wrappers.PagedResult-dtos_MunicipioResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/dtos.MunicipioResponse'
+        type: array
+      errorMessage:
+        type: string
+      pageNumber:
+        type: integer
+      pageSize:
+        type: integer
+      success:
+        type: boolean
+      totalCount:
+        format: int64
+        type: integer
     type: object
   wrappers.PagedResult-dtos_UserResponse:
     properties:
@@ -140,6 +265,243 @@ paths:
       summary: User login
       tags:
       - Auth
+  /communities:
+    get:
+      description: Returns a paginated list of Communities filtered by a MunicipioID.
+      parameters:
+      - description: Municipio UUID
+        in: query
+        name: municipioId
+        required: true
+        type: string
+      - description: Search term for filtering Communities
+        in: query
+        name: searchTerm
+        type: string
+      - default: 1
+        description: Page number for pagination
+        in: query
+        name: pageNumber
+        type: integer
+      - default: 10
+        description: Page size for pagination
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.PagedResult-dtos_CommunityResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: List Communities by Municipio (Admin)
+      tags:
+      - Locations
+    post:
+      consumes:
+      - application/json
+      description: Creates a Community linked to an existing Municipio.
+      parameters:
+      - description: Community payload
+        in: body
+        name: community
+        required: true
+        schema:
+          $ref: '#/definitions/dtos.CreateCommunityRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_CommunityResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Create a Community (Admin)
+      tags:
+      - Locations
+  /departamentos:
+    get:
+      description: Returns a paginated list of Departamentos, with optional search.
+      parameters:
+      - description: Search term for filtering Departamentos
+        in: query
+        name: searchTerm
+        type: string
+      - default: 1
+        description: Page number for pagination
+        in: query
+        name: pageNumber
+        type: integer
+      - default: 10
+        description: Page size for pagination
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.PagedResult-dtos_DepartamentoResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: List Departamentos (Admin)
+      tags:
+      - Locations
+    post:
+      consumes:
+      - application/json
+      description: Creates and returns a new Departamento.
+      parameters:
+      - description: Departamento payload
+        in: body
+        name: departamento
+        required: true
+        schema:
+          $ref: '#/definitions/dtos.CreateDepartamentoRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_DepartamentoResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Create a Departamento (Admin)
+      tags:
+      - Locations
+  /municipios:
+    get:
+      description: Returns a paginated list of Municipios filtered by a DepartamentoID.
+      parameters:
+      - description: Departamento UUID
+        in: query
+        name: departamentoId
+        required: true
+        type: string
+      - description: Search term for filtering Municipios
+        in: query
+        name: searchTerm
+        type: string
+      - default: 1
+        description: Page number for pagination
+        in: query
+        name: pageNumber
+        type: integer
+      - default: 10
+        description: Page size for pagination
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.PagedResult-dtos_MunicipioResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: List Municipios by Departamento (Admin)
+      tags:
+      - Locations
+    post:
+      consumes:
+      - application/json
+      description: Creates a Municipio linked to an existing Departamento.
+      parameters:
+      - description: Municipio payload
+        in: body
+        name: municipio
+        required: true
+        schema:
+          $ref: '#/definitions/dtos.CreateMunicipioRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_MunicipioResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Create a Municipio (Admin)
+      tags:
+      - Locations
   /users:
     get:
       description: Returns a paginated list of users, omitting password hashes.
