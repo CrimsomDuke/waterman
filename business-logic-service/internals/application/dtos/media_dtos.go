@@ -23,8 +23,19 @@ type LinkMediaRequest struct {
 	MediaIDs []uuid.UUID `json:"media_ids" binding:"required,min=1"`
 }
 
-// WaterBodyMediaListResponse exposes the media IDs attached to a Water Body gallery.
+// WaterBodyMediaItemResponse exposes a single gallery entry: the external
+// MediaFile ID (opaque UUID managed by the MGS) plus a ready-to-use access
+// URL pointing at the MGS, which streams the bytes directly.
+type WaterBodyMediaItemResponse struct {
+	ID  uuid.UUID `json:"id"`
+	URL string    `json:"url"`
+}
+
+// WaterBodyMediaListResponse exposes the media attached to a Water Body
+// gallery. MediaIDs preserves the raw opaque IDs; Media adds the MGS access
+// URL for each entry as a convenience for clients.
 type WaterBodyMediaListResponse struct {
-	WaterBodyID uuid.UUID   `json:"water_body_id"`
-	MediaIDs    []uuid.UUID `json:"media_ids"`
+	WaterBodyID uuid.UUID                    `json:"water_body_id"`
+	MediaIDs    []uuid.UUID                  `json:"media_ids"`
+	Media       []WaterBodyMediaItemResponse `json:"media"`
 }

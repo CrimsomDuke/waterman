@@ -26,7 +26,7 @@ var (
 
 type IUserService interface {
 	Create(request dtos.CreateUserRequest) wrappers.BaseResult[dtos.UserResponse]
-	List(searchQuery *wrappers.SearchQuery) wrappers.PagedResult[dtos.UserResponse]
+	List(filters *domrepos.UserFilters, searchQuery *wrappers.SearchQuery) wrappers.PagedResult[dtos.UserResponse]
 	GetByID(id uuid.UUID) wrappers.BaseResult[dtos.UserResponse]
 	Update(id uuid.UUID, request dtos.UpdateUserRequest) wrappers.BaseResult[dtos.UserResponse]
 	Delete(id uuid.UUID) wrappers.BaseResult[bool]
@@ -94,6 +94,7 @@ func (s *userService) Create(request dtos.CreateUserRequest) wrappers.BaseResult
 	user.Role = *role
 
 	// Technicians always have a matching Researcher record created along them.
+	var researcherID *uuid.UUID
 	if role.RoleName == enums.RoleTechnician {
 		researcher := &researchs.Researcher{
 			ID:        uuid.New(),
@@ -104,22 +105,46 @@ func (s *userService) Create(request dtos.CreateUserRequest) wrappers.BaseResult
 		if err := s.researcherRepo.Create(researcher); err != nil {
 			return wrappers.NewErrorBaseResult[dtos.UserResponse](fmt.Sprintf("failed to create researcher record: %v", err))
 		}
+		researcherID = &researcher.ID
 	}
 
-	return wrappers.NewSuccessBaseResult(mappers.ToUserResponse(user))
+	response := mappers.ToUserResponse(user)
+	response.ResearcherID = researcherID
+	return wrappers.NewSuccessBaseResult(response)
 }
 
-func (s *userService) List(searchQuery *wrappers.SearchQuery) wrappers.PagedResult[dtos.UserResponse] {
+func (s *userService) List(filters *domrepos.UserFilters, searchQuery *wrappers.SearchQuery) wrappers.PagedResult[dtos.UserResponse] {
 	if searchQuery == nil {
 		searchQuery = wrappers.NewSearchQuery("", 1, 10)
 	}
 
-	result, err := s.userRepo.List(searchQuery)
+	result, err := s.userRepo.List(filters, searchQuery)
 	if err != nil {
 		return wrappers.NewErrorPagedResult[dtos.UserResponse](searchQuery.PageNumber, searchQuery.PageSize, err.Error())
 	}
 
+	// Enrich technicians with their Researcher record ID in a single batched
+	// query (avoids one lookup per user).
+	userIDs := make([]uuid.UUID, 0, len(result.Data))
+	for _, user := range result.Data {
+		userIDs = append(userIDs, user.ID)
+	}
+	researchers, err := s.researcherRepo.GetByUserIDs(userIDs)
+	if err != nil {
+		return wrappers.NewErrorPagedResult[dtos.UserResponse](searchQuery.PageNumber, searchQuery.PageSize, fmt.Sprintf("failed to fetch researcher records: %v", err))
+	}
+	researcherByUserID := make(map[uuid.UUID]uuid.UUID, len(researchers))
+	for _, researcher := range researchers {
+		researcherByUserID[researcher.UserID] = researcher.ID
+	}
+
 	dtosList := mappers.ToUserResponseList(result.Data)
+	for i := range dtosList {
+		if researcherID, ok := researcherByUserID[dtosList[i].ID]; ok {
+			id := researcherID
+			dtosList[i].ResearcherID = &id
+		}
+	}
 	return wrappers.NewPagedResult(dtosList, result.TotalCount, result.PageNumber, result.PageSize, result.Success, nil)
 }
 
@@ -132,7 +157,14 @@ func (s *userService) GetByID(id uuid.UUID) wrappers.BaseResult[dtos.UserRespons
 		return wrappers.NewErrorBaseResult[dtos.UserResponse](ErrUserNotFound.Error())
 	}
 
-	return wrappers.NewSuccessBaseResult(mappers.ToUserResponse(user))
+	response := mappers.ToUserResponse(user)
+	if researcher, err := s.researcherRepo.GetByUserID(user.ID); err != nil {
+		return wrappers.NewErrorBaseResult[dtos.UserResponse](fmt.Sprintf("failed to fetch researcher record: %v", err))
+	} else if researcher != nil {
+		response.ResearcherID = &researcher.ID
+	}
+
+	return wrappers.NewSuccessBaseResult(response)
 }
 
 func (s *userService) Update(id uuid.UUID, request dtos.UpdateUserRequest) wrappers.BaseResult[dtos.UserResponse] {
@@ -151,15 +183,21 @@ func (s *userService) Update(id uuid.UUID, request dtos.UpdateUserRequest) wrapp
 	}
 
 	// Keep the denormalized name on the Researcher record in sync (if applicable).
-	if researcher, err := s.researcherRepo.GetByUserID(user.ID); err == nil && researcher != nil {
+	researcher, err := s.researcherRepo.GetByUserID(user.ID)
+	if err != nil {
+		return wrappers.NewErrorBaseResult[dtos.UserResponse](fmt.Sprintf("failed to fetch researcher record: %v", err))
+	}
+	response := mappers.ToUserResponse(user)
+	if researcher != nil {
 		researcher.FirstName = request.FirstName
 		researcher.LastName = request.LastName
 		if err := s.researcherRepo.Update(researcher); err != nil {
 			return wrappers.NewErrorBaseResult[dtos.UserResponse](fmt.Sprintf("failed to update researcher record: %v", err))
 		}
+		response.ResearcherID = &researcher.ID
 	}
 
-	return wrappers.NewSuccessBaseResult(mappers.ToUserResponse(user))
+	return wrappers.NewSuccessBaseResult(response)
 }
 
 func (s *userService) Delete(id uuid.UUID) wrappers.BaseResult[bool] {

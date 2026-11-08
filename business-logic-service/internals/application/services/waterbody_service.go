@@ -33,6 +33,7 @@ type IWaterBodyService interface {
 	Delete(id uuid.UUID) wrappers.BaseResult[bool]
 
 	// Media gallery management (coordinates with the MGS).
+	GetMedia(ctx context.Context, waterBodyID uuid.UUID) wrappers.BaseResult[*dtos.WaterBodyMediaListResponse]
 	LinkMedia(ctx context.Context, waterBodyID uuid.UUID, request dtos.LinkMediaRequest) wrappers.BaseResult[*dtos.WaterBodyMediaListResponse]
 	UnlinkMedia(ctx context.Context, waterBodyID, mediaID uuid.UUID) wrappers.BaseResult[bool]
 }
@@ -41,17 +42,22 @@ type waterBodyService struct {
 	waterBodyRepo domrepos.IWaterBodyRepository
 	locationRepo  domrepos.ILocationRepository
 	mediaService  domservices.MediaService
+	// mgsPublicURL is the base URL exposed to clients so they can consume the
+	// media bytes directly from the MGS (the BLS never serves them).
+	mgsPublicURL string
 }
 
 func NewWaterBodyService(
 	waterBodyRepo domrepos.IWaterBodyRepository,
 	locationRepo domrepos.ILocationRepository,
 	mediaService domservices.MediaService,
+	mgsPublicURL string,
 ) IWaterBodyService {
 	return &waterBodyService{
 		waterBodyRepo: waterBodyRepo,
 		locationRepo:  locationRepo,
 		mediaService:  mediaService,
+		mgsPublicURL:  strings.TrimRight(mgsPublicURL, "/"),
 	}
 }
 
@@ -187,6 +193,29 @@ func (s *waterBodyService) Delete(id uuid.UUID) wrappers.BaseResult[bool] {
 	return wrappers.NewSuccessBaseResult(true)
 }
 
+func (s *waterBodyService) GetMedia(ctx context.Context, waterBodyID uuid.UUID) wrappers.BaseResult[*dtos.WaterBodyMediaListResponse] {
+	waterBody, err := s.waterBodyRepo.GetByID(waterBodyID)
+	if err != nil {
+		return wrappers.NewErrorBaseResult[*dtos.WaterBodyMediaListResponse](fmt.Sprintf("failed to fetch water body: %v", err))
+	}
+	if waterBody == nil {
+		return wrappers.NewErrorBaseResult[*dtos.WaterBodyMediaListResponse](ErrWaterBodyNotFound.Error())
+	}
+
+	mediaIDs, err := s.waterBodyRepo.GetMediaIDs(ctx, waterBodyID)
+	if err != nil {
+		return wrappers.NewErrorBaseResult[*dtos.WaterBodyMediaListResponse](fmt.Sprintf("failed to fetch water body media: %v", err))
+	}
+
+	return wrappers.NewSuccessBaseResult(s.buildMediaListResponse(waterBodyID, mediaIDs))
+}
+
+// buildMediaURL builds the MGS streaming URL for a media file. The MGS serves
+// the binary content directly; the BLS only exposes references.
+func (s *waterBodyService) buildMediaURL(mediaID uuid.UUID) string {
+	return fmt.Sprintf("%s/api/v1/media/%s", s.mgsPublicURL, mediaID)
+}
+
 func (s *waterBodyService) LinkMedia(ctx context.Context, waterBodyID uuid.UUID, request dtos.LinkMediaRequest) wrappers.BaseResult[*dtos.WaterBodyMediaListResponse] {
 	waterBody, err := s.waterBodyRepo.GetByID(waterBodyID)
 	if err != nil {
@@ -210,10 +239,27 @@ func (s *waterBodyService) LinkMedia(ctx context.Context, waterBodyID uuid.UUID,
 		return wrappers.NewErrorBaseResult[*dtos.WaterBodyMediaListResponse](fmt.Sprintf("failed to link media to water body: %v", err))
 	}
 
-	return wrappers.NewSuccessBaseResult(&dtos.WaterBodyMediaListResponse{
+	return wrappers.NewSuccessBaseResult(s.buildMediaListResponse(waterBodyID, linkedIDs))
+}
+
+// buildMediaListResponse assembles the gallery DTO: the raw opaque media IDs
+// plus the MGS access URL for each entry.
+func (s *waterBodyService) buildMediaListResponse(waterBodyID uuid.UUID, mediaIDs []uuid.UUID) *dtos.WaterBodyMediaListResponse {
+	if mediaIDs == nil {
+		mediaIDs = []uuid.UUID{}
+	}
+	media := make([]dtos.WaterBodyMediaItemResponse, 0, len(mediaIDs))
+	for _, mediaID := range mediaIDs {
+		media = append(media, dtos.WaterBodyMediaItemResponse{
+			ID:  mediaID,
+			URL: s.buildMediaURL(mediaID),
+		})
+	}
+	return &dtos.WaterBodyMediaListResponse{
 		WaterBodyID: waterBodyID,
-		MediaIDs:    linkedIDs,
-	})
+		MediaIDs:    mediaIDs,
+		Media:       media,
+	}
 }
 
 func (s *waterBodyService) UnlinkMedia(ctx context.Context, waterBodyID, mediaID uuid.UUID) wrappers.BaseResult[bool] {

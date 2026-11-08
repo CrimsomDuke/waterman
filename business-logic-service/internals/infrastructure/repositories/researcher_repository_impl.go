@@ -48,6 +48,17 @@ func (r *researcherRepository) GetByUserID(userID uuid.UUID) (*researchs.Researc
 	return &researcher, nil
 }
 
+func (r *researcherRepository) GetByUserIDs(userIDs []uuid.UUID) ([]*researchs.Researcher, error) {
+	if len(userIDs) == 0 {
+		return []*researchs.Researcher{}, nil
+	}
+	var researchers []*researchs.Researcher
+	if err := r.db.Where("user_id IN ?", userIDs).Find(&researchers).Error; err != nil {
+		return nil, err
+	}
+	return researchers, nil
+}
+
 func (r *researcherRepository) Update(researcher *researchs.Researcher) error {
 	return r.db.Model(researcher).Select("first_name", "last_name").Updates(researcher).Error
 }

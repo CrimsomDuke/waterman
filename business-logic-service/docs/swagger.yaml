@@ -194,13 +194,26 @@ definitions:
         type: string
       last_name:
         type: string
+      researcher_id:
+        type: string
       role_name:
         type: string
       username:
         type: string
     type: object
+  dtos.WaterBodyMediaItemResponse:
+    properties:
+      id:
+        type: string
+      url:
+        type: string
+    type: object
   dtos.WaterBodyMediaListResponse:
     properties:
+      media:
+        items:
+          $ref: '#/definitions/dtos.WaterBodyMediaItemResponse'
+        type: array
       media_ids:
         items:
           type: string
@@ -972,6 +985,10 @@ paths:
         in: query
         name: searchTerm
         type: string
+      - description: 'Role filter: ADMINISTRATOR or TECHNICIAN'
+        in: query
+        name: role
+        type: string
       - default: 1
         description: Page number for pagination
         in: query
@@ -1306,6 +1323,39 @@ paths:
       tags:
       - WaterBodies
   /water-bodies/{id}/media:
+    get:
+      description: Returns the external MediaFile IDs linked to a Water Body gallery,
+        each with an access URL served directly by the MGS.
+      parameters:
+      - description: Water Body ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_WaterBodyMediaListResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: List the media gallery of a Water Body (Admin or Technician)
+      tags:
+      - WaterBodies
     post:
       consumes:
       - application/json

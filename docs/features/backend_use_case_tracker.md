@@ -76,6 +76,16 @@ The backend ecosystem consists of two microservices:
   - **When** they submit an update for a user's first name or last name
   - **Then** the system updates the User record and the associated Researcher record (if applicable).
 
+- [x] **Scenario: Expose Researcher ID on User Payloads** (done 2026-11-08; researcher_id returned on Create, GetByID, List and Update; key point: Researchers are never created via a dedicated endpoint — creating a Technician user via POST /users auto-creates the associated Researcher record)
+  - **Given** an Admin consuming the users API (e.g. to build a technician picker)
+  - **When** they create, retrieve or list Technician users
+  - **Then** the payload includes the `researcher_id` of the Researcher record auto-created along the Technician (omitted for Admins).
+
+- [x] **Scenario: Filter Users by Role** (done 2026-11-08; GET /users?role=TECHNICIAN|ADMINISTRATOR, invalid values rejected with 400)
+  - **Given** an authenticated Admin
+  - **When** they request the list of users with a `role` query parameter
+  - **Then** the system returns only the users whose role matches the requested role.
+
 - [x] **Scenario: Deactivate/Delete User** (done 2026-11-08)
   - **Given** an authenticated Admin
   - **When** they request to delete or deactivate a user
@@ -158,6 +168,13 @@ The backend ecosystem consists of two microservices:
   - **When** they request to remove a specific MediaFile ID from a Water Body gallery
   - **Then** the system deletes the junction record first
   - **And** only after the database deletion succeeds, it purges the file from the MGS.
+
+- [x] **Scenario: List Water Body Media Gallery** (done 2026-11-08; GET /water-bodies/:id/media, available to any authenticated user; returns opaque MediaFile IDs plus access URLs pointing at the MGS, which serves the bytes directly)
+  - **Given** an authenticated user (Admin or Technician)
+  - **When** they request the media gallery of a Water Body
+  - **Then** the system returns the linked MediaFile IDs and their MGS access URLs
+  - **And** the Waterman service never reads nor streams the binary content itself.
+  - **And** the request is rejected with 404 when the Water Body does not exist.
 
 ### 5. Field Research Scheduling (Admin)
 

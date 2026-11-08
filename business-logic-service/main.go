@@ -37,6 +37,9 @@ func main() {
 
 	port := getEnv("PORT", "5000")
 	mediaGatewayURL := getEnv("MEDIA_GATEWAY_URL", "http://localhost:5001")
+	// Base URL exposed to clients for consuming media directly from the MGS
+	// (falls back to the internal MEDIA_GATEWAY_URL).
+	mgsPublicURL := getEnv("MGS_PUBLIC_URL", mediaGatewayURL)
 	jwtSecret := os.Getenv("JWT_SECRET")
 	jwtExpirationSeconds := parseSeconds(getEnv("JWT_EXPIRATION", "3600"), 3600)
 	seedAdminUsername := os.Getenv("SEED_ADMIN_USERNAME")
@@ -77,7 +80,7 @@ func main() {
 	userService := services.NewUserService(userRepo, roleRepo, researcherRepo)
 	locationService := services.NewLocationService(locationRepo)
 	mediaFileService := services.NewMediaFileService(mediaService)
-	waterBodyService := services.NewWaterBodyService(waterBodyRepo, locationRepo, mediaService)
+	waterBodyService := services.NewWaterBodyService(waterBodyRepo, locationRepo, mediaService, mgsPublicURL)
 	fieldResearchService := services.NewFieldResearchService(fieldResearchRepo, researcherRepo, userRepo, waterBodyRepo)
 
 	// Presentation Layer

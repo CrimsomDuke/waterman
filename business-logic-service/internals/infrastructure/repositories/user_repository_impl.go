@@ -49,7 +49,7 @@ func (r *userRepository) GetByUsername(username string) (*authmodels.User, error
 	return &user, nil
 }
 
-func (r *userRepository) List(searchQuery *wrappers.SearchQuery) (wrappers.PagedResult[*authmodels.User], error) {
+func (r *userRepository) List(filters *domrepos.UserFilters, searchQuery *wrappers.SearchQuery) (wrappers.PagedResult[*authmodels.User], error) {
 	var users []*authmodels.User
 	var totalCount int64
 
@@ -58,7 +58,14 @@ func (r *userRepository) List(searchQuery *wrappers.SearchQuery) (wrappers.Paged
 	pageNumber := searchQuery.PageNumber
 	pageSize := searchQuery.PageSize
 
+	// Base join: preloading roles is replaced by an inner join only when a
+	// role filter is applied.
 	query := r.db.Model(&authmodels.User{})
+
+	if filters != nil && filters.RoleName != nil {
+		query = query.Joins("JOIN roles ON roles.id = users.role_id").
+			Where("roles.role_name = ?", *filters.RoleName)
+	}
 
 	if searchQuery.SearchTerm != "" {
 		searchTerm := "%" + searchQuery.SearchTerm + "%"

@@ -34,6 +34,12 @@ func (c *WaterBodyController) RegisterRoutes(g *gin.RouterGroup, authMiddleware 
 	admin.DELETE("/water-bodies/:id", c.Delete)
 	admin.POST("/water-bodies/:id/media", c.LinkMedia)
 	admin.DELETE("/water-bodies/:id/media/:mediaId", c.UnlinkMedia)
+
+	// Media galleries are readable by any authenticated user (Admin or
+	// Technician); the unauthenticated public version arrives with the
+	// Public Portal use cases.
+	reader := g.Group("", authMiddleware.Handle())
+	reader.GET("/water-bodies/:id/media", c.GetMedia)
 }
 
 // POST /api/v1/water-bodies
@@ -263,6 +269,40 @@ func (c *WaterBodyController) UnlinkMedia(ctx *gin.Context) {
 			return
 		}
 		if result.ErrorMessage != nil && *result.ErrorMessage == appservices.ErrMediaNotLinked.Error() {
+			ctx.JSON(http.StatusNotFound, wrappers.NewErrorBaseResult[any](*result.ErrorMessage))
+			return
+		}
+		ctx.JSON(http.StatusInternalServerError, wrappers.NewErrorBaseResult[any](*result.ErrorMessage))
+		return
+	}
+
+	ctx.JSON(http.StatusOK, result)
+}
+
+// GET /api/v1/water-bodies/:id/media
+
+// GetMedia godoc
+// @Summary 	List the media gallery of a Water Body (Admin or Technician)
+// @Description Returns the external MediaFile IDs linked to a Water Body gallery, each with an access URL served directly by the MGS.
+// @Tags 		WaterBodies
+// @Produce 	json
+// @Security 	BearerAuth
+// @Param 		id path string true "Water Body ID"
+// @Success 	200 {object} wrappers.BaseResult[dtos.WaterBodyMediaListResponse]
+// @Failure 	404 {object} wrappers.BaseResult[any]
+// @Failure 	403 {object} wrappers.BaseResult[any]
+// @Failure 	500 {object} wrappers.BaseResult[any]
+// @Router 		/water-bodies/{id}/media [get]
+func (c *WaterBodyController) GetMedia(ctx *gin.Context) {
+	waterBodyID, err := uuid.Parse(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, wrappers.NewErrorBaseResult[any]("malformed water body ID"))
+		return
+	}
+
+	result := c.waterBodyService.GetMedia(ctx.Request.Context(), waterBodyID)
+	if !result.Success {
+		if result.ErrorMessage != nil && *result.ErrorMessage == appservices.ErrWaterBodyNotFound.Error() {
 			ctx.JSON(http.StatusNotFound, wrappers.NewErrorBaseResult[any](*result.ErrorMessage))
 			return
 		}

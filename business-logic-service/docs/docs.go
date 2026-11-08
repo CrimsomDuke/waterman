@@ -847,6 +847,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "string",
+                        "description": "Role filter: ADMINISTRATOR or TECHNICIAN",
+                        "name": "role",
+                        "in": "query"
+                    },
+                    {
                         "type": "integer",
                         "default": 1,
                         "description": "Page number for pagination",
@@ -1349,6 +1355,56 @@ const docTemplate = `{
             }
         },
         "/water-bodies/{id}/media": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns the external MediaFile IDs linked to a Water Body gallery, each with an access URL served directly by the MGS.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "WaterBodies"
+                ],
+                "summary": "List the media gallery of a Water Body (Admin or Technician)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Water Body ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-dtos_WaterBodyMediaListResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    }
+                }
+            },
             "post": {
                 "security": [
                     {
@@ -1778,6 +1834,9 @@ const docTemplate = `{
                 "last_name": {
                     "type": "string"
                 },
+                "researcher_id": {
+                    "type": "string"
+                },
                 "role_name": {
                     "type": "string"
                 },
@@ -1786,9 +1845,26 @@ const docTemplate = `{
                 }
             }
         },
+        "dtos.WaterBodyMediaItemResponse": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
         "dtos.WaterBodyMediaListResponse": {
             "type": "object",
             "properties": {
+                "media": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dtos.WaterBodyMediaItemResponse"
+                    }
+                },
                 "media_ids": {
                     "type": "array",
                     "items": {

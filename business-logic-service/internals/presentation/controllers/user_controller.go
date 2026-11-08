@@ -3,6 +3,7 @@ package controllers
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -10,6 +11,7 @@ import (
 	"crimsomlabs.com/waterman/backend/internals/application/dtos"
 	appservices "crimsomlabs.com/waterman/backend/internals/application/services"
 	"crimsomlabs.com/waterman/backend/internals/domain/enums"
+	domrepos "crimsomlabs.com/waterman/backend/internals/domain/repositories"
 	"crimsomlabs.com/waterman/backend/internals/domain/utils/wrappers"
 	"crimsomlabs.com/waterman/backend/internals/presentation/middlewares"
 )
@@ -83,6 +85,7 @@ func (c *UserController) Create(ctx *gin.Context) {
 // @Produce 	json
 // @Security 	BearerAuth
 // @Param 		searchTerm query string false "Search term for filtering users"
+// @Param 		role query string false "Role filter: ADMINISTRATOR or TECHNICIAN"
 // @Param 		pageNumber query int false "Page number for pagination" default(1)
 // @Param 		pageSize query int false "Page size for pagination" default(10)
 // @Success 	200 {object} wrappers.PagedResult[dtos.UserResponse]
@@ -94,8 +97,18 @@ func (c *UserController) List(ctx *gin.Context) {
 	pageNumber, _ := strconv.Atoi(ctx.DefaultQuery("pageNumber", "1"))
 	pageSize, _ := strconv.Atoi(ctx.DefaultQuery("pageSize", "10"))
 
+	filters := &domrepos.UserFilters{}
+	if raw := ctx.Query("role"); raw != "" {
+		role := enums.RoleName(strings.ToUpper(strings.TrimSpace(raw)))
+		if role != enums.RoleAdmin && role != enums.RoleTechnician {
+			ctx.JSON(http.StatusBadRequest, wrappers.NewErrorBaseResult[any]("invalid role filter; allowed values: ADMINISTRATOR, TECHNICIAN"))
+			return
+		}
+		filters.RoleName = &role
+	}
+
 	searchQuery := wrappers.NewSearchQuery(searchTerm, pageNumber, pageSize)
-	result := c.userService.List(searchQuery)
+	result := c.userService.List(filters, searchQuery)
 
 	if !result.Success {
 		ctx.JSON(http.StatusInternalServerError, result)
