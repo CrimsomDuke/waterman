@@ -37,12 +37,35 @@ definitions:
       technician_id:
         type: string
     type: object
+  dtos.CreateFlowAnalysisRequest:
+    properties:
+      date:
+        description: Optional; defaults to now
+        type: string
+      height_sample_site:
+        description: Average depth (m)
+        type: number
+      recorded_water_speed:
+        description: V (m/s)
+        type: number
+      width_sample_site:
+        description: Width (m)
+        type: number
+    type: object
   dtos.CreateMunicipioRequest:
     properties:
       departamento_id:
         type: string
       name:
         type: string
+    type: object
+  dtos.CreateTurbidityAnalysisRequest:
+    properties:
+      date:
+        description: Optional; defaults to now
+        type: string
+      ntu:
+        type: number
     type: object
   dtos.CreateUserRequest:
     properties:
@@ -100,6 +123,29 @@ definitions:
         items:
           type: string
         type: array
+      water_body_researches:
+        items:
+          $ref: '#/definitions/dtos.WaterBodyResearchSummary'
+        type: array
+    type: object
+  dtos.FlowAnalysisResponse:
+    properties:
+      calculated_flow_q:
+        type: number
+      date:
+        type: string
+      height_sample_site:
+        type: number
+      id:
+        type: string
+      recorded_water_speed:
+        type: number
+      sample_site_section:
+        type: number
+      water_body_research_id:
+        type: string
+      width_sample_site:
+        type: number
     type: object
   dtos.LinkMediaRequest:
     properties:
@@ -134,6 +180,39 @@ definitions:
       name:
         type: string
     type: object
+  dtos.ResearchMediaItemResponse:
+    properties:
+      id:
+        type: string
+      url:
+        type: string
+    type: object
+  dtos.ResearchMediaListResponse:
+    properties:
+      media:
+        items:
+          $ref: '#/definitions/dtos.ResearchMediaItemResponse'
+        type: array
+      media_ids:
+        items:
+          type: string
+        type: array
+      water_body_research_id:
+        type: string
+    type: object
+  dtos.TurbidityAnalysisResponse:
+    properties:
+      date:
+        type: string
+      id:
+        type: string
+      ntu:
+        type: number
+      quality_status:
+        type: string
+      water_body_research_id:
+        type: string
+    type: object
   dtos.UpdateFieldResearchRequest:
     properties:
       description:
@@ -144,6 +223,24 @@ definitions:
         type: string
       start_date:
         type: string
+    type: object
+  dtos.UpdateFlowAnalysisRequest:
+    properties:
+      date:
+        type: string
+      height_sample_site:
+        type: number
+      recorded_water_speed:
+        type: number
+      width_sample_site:
+        type: number
+    type: object
+  dtos.UpdateTurbidityAnalysisRequest:
+    properties:
+      date:
+        type: string
+      ntu:
+        type: number
     type: object
   dtos.UpdateUserRequest:
     properties:
@@ -221,6 +318,15 @@ definitions:
       water_body_id:
         type: string
     type: object
+  dtos.WaterBodyResearchSummary:
+    properties:
+      id:
+        type: string
+      is_published:
+        type: boolean
+      water_body_id:
+        type: string
+    type: object
   dtos.WaterBodyResponse:
     properties:
       community_id:
@@ -284,6 +390,15 @@ definitions:
       success:
         type: boolean
     type: object
+  wrappers.BaseResult-dtos_FlowAnalysisResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dtos.FlowAnalysisResponse'
+      errorMessage:
+        type: string
+      success:
+        type: boolean
+    type: object
   wrappers.BaseResult-dtos_LoginResponse:
     properties:
       data:
@@ -297,6 +412,24 @@ definitions:
     properties:
       data:
         $ref: '#/definitions/dtos.MunicipioResponse'
+      errorMessage:
+        type: string
+      success:
+        type: boolean
+    type: object
+  wrappers.BaseResult-dtos_ResearchMediaListResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dtos.ResearchMediaListResponse'
+      errorMessage:
+        type: string
+      success:
+        type: boolean
+    type: object
+  wrappers.BaseResult-dtos_TurbidityAnalysisResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dtos.TurbidityAnalysisResponse'
       errorMessage:
         type: string
       success:
@@ -452,6 +585,165 @@ info:
   title: Waterman API
   version: "1.0"
 paths:
+  /analyses/flow/{analysisId}:
+    delete:
+      description: Removes a Flow Analysis record. Technicians may delete only analyses
+        of their own trips; Admins may delete any.
+      parameters:
+      - description: Flow Analysis ID
+        in: path
+        name: analysisId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-bool'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Delete a Flow Analysis (Technician or Admin)
+      tags:
+      - Analyses
+    put:
+      consumes:
+      - application/json
+      description: Updates the measurements of an existing Flow Analysis; Area and
+        Flow Q are recalculated before persisting. Only analyses of trips assigned
+        to the caller can be updated.
+      parameters:
+      - description: Flow Analysis ID
+        in: path
+        name: analysisId
+        required: true
+        type: string
+      - description: Updated flow measurements
+        in: body
+        name: analysis
+        required: true
+        schema:
+          $ref: '#/definitions/dtos.UpdateFlowAnalysisRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_FlowAnalysisResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Update a Flow Analysis (Technician)
+      tags:
+      - Analyses
+  /analyses/turbidity/{analysisId}:
+    delete:
+      description: Removes a Turbidity Analysis record. Technicians may delete only
+        analyses of their own trips; Admins may delete any.
+      parameters:
+      - description: Turbidity Analysis ID
+        in: path
+        name: analysisId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-bool'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Delete a Turbidity Analysis (Technician or Admin)
+      tags:
+      - Analyses
+    put:
+      consumes:
+      - application/json
+      description: Updates a corrected NTU value and/or date of an existing Turbidity
+        Analysis. Only analyses of trips assigned to the caller can be updated.
+      parameters:
+      - description: Turbidity Analysis ID
+        in: path
+        name: analysisId
+        required: true
+        type: string
+      - description: Updated turbidity payload
+        in: body
+        name: analysis
+        required: true
+        schema:
+          $ref: '#/definitions/dtos.UpdateTurbidityAnalysisRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_TurbidityAnalysisResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Update a Turbidity Analysis (Technician)
+      tags:
+      - Analyses
   /auth/login:
     post:
       consumes:
@@ -767,6 +1059,43 @@ paths:
       security:
       - BearerAuth: []
       summary: Delete a Field Research (Admin)
+      tags:
+      - FieldResearches
+    get:
+      description: Returns a single Field Research trip, including its assigned water
+        body IDs.
+      parameters:
+      - description: Field Research ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_FieldResearchResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Get a Field Research by ID (Admin)
       tags:
       - FieldResearches
     put:
@@ -1278,6 +1607,42 @@ paths:
       summary: Delete a Water Body (Admin)
       tags:
       - WaterBodies
+    get:
+      description: Returns a single Water Body by its ID.
+      parameters:
+      - description: Water Body ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_WaterBodyResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Get a Water Body by ID (Admin or Technician)
+      tags:
+      - WaterBodies
     put:
       consumes:
       - application/json
@@ -1440,6 +1805,223 @@ paths:
       summary: Unlink media from a Water Body (Admin)
       tags:
       - WaterBodies
+  /water-body-researches/{id}/flow-analyses:
+    post:
+      consumes:
+      - application/json
+      description: Registers a Flow Analysis on a sampling site of a trip assigned
+        to the caller. Calculates Area = Width * Depth and Flow Q = Area * Speed before
+        persisting.
+      parameters:
+      - description: WaterBodyResearch ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Flow measurements
+        in: body
+        name: analysis
+        required: true
+        schema:
+          $ref: '#/definitions/dtos.CreateFlowAnalysisRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_FlowAnalysisResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Register a Flow Analysis (Technician)
+      tags:
+      - Analyses
+  /water-body-researches/{id}/media:
+    get:
+      description: Returns the external MediaFile IDs linked to the sampling site's
+        gallery, each with an access URL served directly by the MGS.
+      parameters:
+      - description: WaterBodyResearch ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_ResearchMediaListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: List the media gallery of a sampling site
+      tags:
+      - Analyses
+    post:
+      consumes:
+      - application/json
+      description: Associates already-uploaded MGS MediaFile IDs with a sampling site.
+        Admins may link to any site; Technicians only to their own trips.
+      parameters:
+      - description: WaterBodyResearch ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: MediaFile IDs payload
+        in: body
+        name: link
+        required: true
+        schema:
+          $ref: '#/definitions/dtos.LinkMediaRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_ResearchMediaListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Link media gallery to a sampling site
+      tags:
+      - Analyses
+  /water-body-researches/{id}/media/{mediaId}:
+    delete:
+      description: Removes the sampling-site junction record first and then purges
+        the file from the MGS. Admins may unlink from any site; Technicians only from
+        their own trips.
+      parameters:
+      - description: WaterBodyResearch ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: MediaFile ID
+        in: path
+        name: mediaId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-bool'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Unlink media from a sampling site
+      tags:
+      - Analyses
+  /water-body-researches/{id}/turbidity-analyses:
+    post:
+      consumes:
+      - application/json
+      description: Registers a Turbidity Analysis (NTU value and date) on a sampling
+        site of a trip assigned to the caller. Returns the textual quality status
+        derived from the NTU bracket rules.
+      parameters:
+      - description: WaterBodyResearch ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Turbidity payload
+        in: body
+        name: analysis
+        required: true
+        schema:
+          $ref: '#/definitions/dtos.CreateTurbidityAnalysisRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_TurbidityAnalysisResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Register a Turbidity Analysis (Technician)
+      tags:
+      - Analyses
 securityDefinitions:
   BearerAuth:
     description: Type "Bearer" followed by a space and your JWT token.

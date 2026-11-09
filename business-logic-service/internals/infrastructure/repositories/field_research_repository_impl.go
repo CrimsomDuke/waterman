@@ -48,6 +48,9 @@ func (r *fieldResearchRepository) List(filters *domrepos.FieldResearchFilters, s
 	query := r.db.Model(&researchs.FieldResearch{})
 
 	if filters != nil {
+		if filters.ResearcherID != nil {
+			query = query.Where("researcher_id = ?", *filters.ResearcherID)
+		}
 		if filters.TechnicianID != nil {
 			query = query.Where("researcher_id IN (SELECT id FROM researchers WHERE user_id = ?)", *filters.TechnicianID)
 		}
@@ -151,12 +154,13 @@ func (r *fieldResearchRepository) AssignWaterBody(junction *researchs.WaterBodyR
 	return r.db.Create(junction).Error
 }
 
-func (r *fieldResearchRepository) GetWaterBodyIDs(fieldResearchID uuid.UUID) ([]uuid.UUID, error) {
-	var waterBodyIDs []uuid.UUID
+func (r *fieldResearchRepository) GetWaterBodyResearches(fieldResearchID uuid.UUID) ([]researchs.WaterBodyResearch, error) {
+	var junctions []researchs.WaterBodyResearch
 	if err := r.db.Model(&researchs.WaterBodyResearch{}).
 		Where("field_research_id = ?", fieldResearchID).
-		Pluck("water_body_id", &waterBodyIDs).Error; err != nil {
+		Order("id ASC").
+		Find(&junctions).Error; err != nil {
 		return nil, err
 	}
-	return waterBodyIDs, nil
+	return junctions, nil
 }

@@ -27,6 +27,7 @@ var (
 )
 
 type IWaterBodyService interface {
+	GetByID(id uuid.UUID) wrappers.BaseResult[*dtos.WaterBodyResponse]
 	Create(request dtos.CreateWaterBodyRequest) wrappers.BaseResult[*dtos.WaterBodyResponse]
 	List(searchQuery *wrappers.SearchQuery) wrappers.PagedResult[*dtos.WaterBodyResponse]
 	Update(id uuid.UUID, request dtos.UpdateWaterBodyRequest) wrappers.BaseResult[*dtos.WaterBodyResponse]
@@ -59,6 +60,18 @@ func NewWaterBodyService(
 		mediaService:  mediaService,
 		mgsPublicURL:  strings.TrimRight(mgsPublicURL, "/"),
 	}
+}
+
+func (s *waterBodyService) GetByID(id uuid.UUID) wrappers.BaseResult[*dtos.WaterBodyResponse] {
+	waterBody, err := s.waterBodyRepo.GetByID(id)
+	if err != nil {
+		return wrappers.NewErrorBaseResult[*dtos.WaterBodyResponse](fmt.Sprintf("failed to fetch water body: %v", err))
+	}
+	if waterBody == nil {
+		return wrappers.NewErrorBaseResult[*dtos.WaterBodyResponse](ErrWaterBodyNotFound.Error())
+	}
+
+	return wrappers.NewSuccessBaseResult(mappers.ToWaterBodyResponse(waterBody))
 }
 
 func (s *waterBodyService) Create(request dtos.CreateWaterBodyRequest) wrappers.BaseResult[*dtos.WaterBodyResponse] {

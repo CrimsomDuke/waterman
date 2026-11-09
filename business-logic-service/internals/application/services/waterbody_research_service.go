@@ -1,0 +1,125 @@
+package services
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	"github.com/google/uuid"
+
+	"crimsomlabs.com/waterman/backend/internals/application/dtos"
+	"crimsomlabs.com/waterman/backend/internals/application/mappers"
+	researchs "crimsomlabs.com/waterman/backend/internals/domain/models/researchs"
+	domrepos "crimsomlabs.com/waterman/backend/internals/domain/repositories"
+	domservices "crimsomlabs.com/waterman/backend/internals/domain/services"
+	"crimsomlabs.com/waterman/backend/internals/domain/utils/wrappers"
+)
+
+type IWaterBodyResearchService interface {
+	// Media gallery for a sampling site (any authenticated user to read;
+	// Admins manage any gallery while technicians manage only their own).
+	GetMedia(ctx context.Context, waterBodyResearchID uuid.UUID, claims *domservices.TokenClaims) wrappers.BaseResult[*dtos.ResearchMediaListResponse]
+	LinkMedia(ctx context.Context, waterBodyResearchID uuid.UUID, claims *domservices.TokenClaims, request dtos.LinkMediaRequest) wrappers.BaseResult[*dtos.ResearchMediaListResponse]
+	UnlinkMedia(ctx context.Context, waterBodyResearchID, mediaID uuid.UUID, claims *domservices.TokenClaims) wrappers.BaseResult[bool]
+}
+
+type waterBodyResearchService struct {
+	waterBodyResearchRepo domrepos.IWaterBodyResearchRepository
+	mediaService          domservices.MediaService
+	// mgsPublicURL is the base URL exposed to clients so they can consume the
+	// media bytes directly from the MGS (the BLS never serves them).
+	mgsPublicURL string
+}
+
+func NewWaterBodyResearchService(
+	waterBodyResearchRepo domrepos.IWaterBodyResearchRepository,
+	mediaService domservices.MediaService,
+	mgsPublicURL string,
+) IWaterBodyResearchService {
+	return &waterBodyResearchService{
+		waterBodyResearchRepo: waterBodyResearchRepo,
+		mediaService:          mediaService,
+		mgsPublicURL:          mgsPublicURL,
+	}
+}
+
+func (s *waterBodyResearchService) GetMedia(ctx context.Context, waterBodyResearchID uuid.UUID, claims *domservices.TokenClaims) wrappers.BaseResult[*dtos.ResearchMediaListResponse] {
+	if _, err := verifyWaterBodyResearchAccess(s.waterBodyResearchRepo, waterBodyResearchID, claims); err != nil {
+		return wrappers.NewErrorBaseResult[*dtos.ResearchMediaListResponse](err.Error())
+	}
+
+	mediaIDs, err := s.waterBodyResearchRepo.GetMediaIDs(ctx, waterBodyResearchID)
+	if err != nil {
+		return wrappers.NewErrorBaseResult[*dtos.ResearchMediaListResponse](fmt.Sprintf("failed to fetch sampling-site media: %v", err))
+	}
+
+	return wrappers.NewSuccessBaseResult(mappers.ToResearchMediaListResponse(waterBodyResearchID, mediaIDs, s.buildMediaURL))
+}
+
+func (s *waterBodyResearchService) LinkMedia(ctx context.Context, waterBodyResearchID uuid.UUID, claims *domservices.TokenClaims, request dtos.LinkMediaRequest) wrappers.BaseResult[*dtos.ResearchMediaListResponse] {
+	junction, err := s.waterBodyResearchRepo.GetByID(waterBodyResearchID)
+	if err != nil {
+		return wrappers.NewErrorBaseResult[*dtos.ResearchMediaListResponse](fmt.Sprintf("failed to fetch sampling site: %v", err))
+	}
+	if junction == nil {
+		return wrappers.NewErrorBaseResult[*dtos.ResearchMediaListResponse](ErrWaterBodyResearchNotFound.Error())
+	}
+	if err := canManageSamplingSite(claims, junction); err != nil {
+		return wrappers.NewErrorBaseResult[*dtos.ResearchMediaListResponse](err.Error())
+	}
+
+	items := make([]*researchs.ResearchMedia, 0, len(request.MediaIDs))
+	for _, mediaID := range request.MediaIDs {
+		items = append(items, &researchs.ResearchMedia{
+			ID:                  uuid.New(),
+			WaterBodyResearchID: waterBodyResearchID,
+			MediaID:             mediaID,
+		})
+	}
+
+	linkedIDs, err := s.waterBodyResearchRepo.AddMediaJunctions(ctx, items)
+	if err != nil {
+		return wrappers.NewErrorBaseResult[*dtos.ResearchMediaListResponse](fmt.Sprintf("failed to link media to the sampling site: %v", err))
+	}
+
+	return wrappers.NewSuccessBaseResult(mappers.ToResearchMediaListResponse(waterBodyResearchID, linkedIDs, s.buildMediaURL))
+}
+
+func (s *waterBodyResearchService) UnlinkMedia(ctx context.Context, waterBodyResearchID, mediaID uuid.UUID, claims *domservices.TokenClaims) wrappers.BaseResult[bool] {
+	junction, err := s.waterBodyResearchRepo.GetByID(waterBodyResearchID)
+	if err != nil {
+		return wrappers.NewErrorBaseResult[bool](fmt.Sprintf("failed to fetch sampling site: %v", err))
+	}
+	if junction == nil {
+		return wrappers.NewErrorBaseResult[bool](ErrWaterBodyResearchNotFound.Error())
+	}
+	if err := canManageSamplingSite(claims, junction); err != nil {
+		return wrappers.NewErrorBaseResult[bool](err.Error())
+	}
+
+	// Media deletion ordering (NFR): remove the junction record from the
+	// database first, and only then purge the file from the MGS.
+	removed, err := s.waterBodyResearchRepo.RemoveMediaJunction(ctx, waterBodyResearchID, mediaID)
+	if err != nil {
+		return wrappers.NewErrorBaseResult[bool](fmt.Sprintf("failed to unlink media from the sampling site: %v", err))
+	}
+	if !removed {
+		return wrappers.NewErrorBaseResult[bool](ErrMediaNotLinked.Error())
+	}
+
+	if err := s.mediaService.DeleteMediaFile(ctx, mediaID); err != nil {
+		// The junction record is already gone; an orphaned MGS file is
+		// acceptable per the Media Deletion Ordering NFR. Surface it in the
+		// service log so it can be cleaned up manually.
+		log.Printf("[WaterBodyResearchService] WARNING: failed to purge media %s from the MGS after unlinking (orphaned file): %v", mediaID, err)
+		return wrappers.NewSuccessBaseResult(true)
+	}
+
+	return wrappers.NewSuccessBaseResult(true)
+}
+
+// buildMediaURL builds the MGS streaming URL for a media file. The MGS serves
+// the binary content directly; the BLS only exposes references.
+func (s *waterBodyResearchService) buildMediaURL(mediaID uuid.UUID) string {
+	return fmt.Sprintf("%s/api/v1/media/%s", s.mgsPublicURL, mediaID)
+}

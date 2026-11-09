@@ -15,6 +15,246 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
+        "/analyses/flow/{analysisId}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Updates the measurements of an existing Flow Analysis; Area and Flow Q are recalculated before persisting. Only analyses of trips assigned to the caller can be updated.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Analyses"
+                ],
+                "summary": "Update a Flow Analysis (Technician)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Flow Analysis ID",
+                        "name": "analysisId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Updated flow measurements",
+                        "name": "analysis",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dtos.UpdateFlowAnalysisRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-dtos_FlowAnalysisResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Removes a Flow Analysis record. Technicians may delete only analyses of their own trips; Admins may delete any.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Analyses"
+                ],
+                "summary": "Delete a Flow Analysis (Technician or Admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Flow Analysis ID",
+                        "name": "analysisId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-bool"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/analyses/turbidity/{analysisId}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Updates a corrected NTU value and/or date of an existing Turbidity Analysis. Only analyses of trips assigned to the caller can be updated.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Analyses"
+                ],
+                "summary": "Update a Turbidity Analysis (Technician)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Turbidity Analysis ID",
+                        "name": "analysisId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Updated turbidity payload",
+                        "name": "analysis",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dtos.UpdateTurbidityAnalysisRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-dtos_TurbidityAnalysisResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Removes a Turbidity Analysis record. Technicians may delete only analyses of their own trips; Admins may delete any.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Analyses"
+                ],
+                "summary": "Delete a Turbidity Analysis (Technician or Admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Turbidity Analysis ID",
+                        "name": "analysisId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-bool"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    }
+                }
+            }
+        },
         "/auth/login": {
             "post": {
                 "description": "Verifies credentials and returns a signed JWT with the user identity.",
@@ -447,6 +687,62 @@ const docTemplate = `{
             }
         },
         "/field-researches/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns a single Field Research trip, including its assigned water body IDs.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "FieldResearches"
+                ],
+                "summary": "Get a Field Research by ID (Admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Field Research ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-dtos_FieldResearchResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    }
+                }
+            },
             "put": {
                 "security": [
                     {
@@ -1229,6 +1525,62 @@ const docTemplate = `{
             }
         },
         "/water-bodies/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns a single Water Body by its ID.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "WaterBodies"
+                ],
+                "summary": "Get a Water Body by ID (Admin or Technician)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Water Body ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-dtos_WaterBodyResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    }
+                }
+            },
             "put": {
                 "security": [
                     {
@@ -1532,6 +1884,331 @@ const docTemplate = `{
                     }
                 }
             }
+        },
+        "/water-body-researches/{id}/flow-analyses": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Registers a Flow Analysis on a sampling site of a trip assigned to the caller. Calculates Area = Width * Depth and Flow Q = Area * Speed before persisting.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Analyses"
+                ],
+                "summary": "Register a Flow Analysis (Technician)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "WaterBodyResearch ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Flow measurements",
+                        "name": "analysis",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dtos.CreateFlowAnalysisRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-dtos_FlowAnalysisResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/water-body-researches/{id}/media": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns the external MediaFile IDs linked to the sampling site's gallery, each with an access URL served directly by the MGS.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Analyses"
+                ],
+                "summary": "List the media gallery of a sampling site",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "WaterBodyResearch ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-dtos_ResearchMediaListResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Associates already-uploaded MGS MediaFile IDs with a sampling site. Admins may link to any site; Technicians only to their own trips.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Analyses"
+                ],
+                "summary": "Link media gallery to a sampling site",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "WaterBodyResearch ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "MediaFile IDs payload",
+                        "name": "link",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dtos.LinkMediaRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-dtos_ResearchMediaListResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/water-body-researches/{id}/media/{mediaId}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Removes the sampling-site junction record first and then purges the file from the MGS. Admins may unlink from any site; Technicians only from their own trips.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Analyses"
+                ],
+                "summary": "Unlink media from a sampling site",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "WaterBodyResearch ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "MediaFile ID",
+                        "name": "mediaId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-bool"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/water-body-researches/{id}/turbidity-analyses": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Registers a Turbidity Analysis (NTU value and date) on a sampling site of a trip assigned to the caller. Returns the textual quality status derived from the NTU bracket rules.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Analyses"
+                ],
+                "summary": "Register a Turbidity Analysis (Technician)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "WaterBodyResearch ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Turbidity payload",
+                        "name": "analysis",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dtos.CreateTurbidityAnalysisRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-dtos_TurbidityAnalysisResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    }
+                }
+            }
         }
     },
     "definitions": {
@@ -1593,6 +2270,27 @@ const docTemplate = `{
                 }
             }
         },
+        "dtos.CreateFlowAnalysisRequest": {
+            "type": "object",
+            "properties": {
+                "date": {
+                    "description": "Optional; defaults to now",
+                    "type": "string"
+                },
+                "height_sample_site": {
+                    "description": "Average depth (m)",
+                    "type": "number"
+                },
+                "recorded_water_speed": {
+                    "description": "V (m/s)",
+                    "type": "number"
+                },
+                "width_sample_site": {
+                    "description": "Width (m)",
+                    "type": "number"
+                }
+            }
+        },
         "dtos.CreateMunicipioRequest": {
             "type": "object",
             "properties": {
@@ -1601,6 +2299,18 @@ const docTemplate = `{
                 },
                 "name": {
                     "type": "string"
+                }
+            }
+        },
+        "dtos.CreateTurbidityAnalysisRequest": {
+            "type": "object",
+            "properties": {
+                "date": {
+                    "description": "Optional; defaults to now",
+                    "type": "string"
+                },
+                "ntu": {
+                    "type": "number"
                 }
             }
         },
@@ -1688,6 +2398,41 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                },
+                "water_body_researches": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dtos.WaterBodyResearchSummary"
+                    }
+                }
+            }
+        },
+        "dtos.FlowAnalysisResponse": {
+            "type": "object",
+            "properties": {
+                "calculated_flow_q": {
+                    "type": "number"
+                },
+                "date": {
+                    "type": "string"
+                },
+                "height_sample_site": {
+                    "type": "number"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "recorded_water_speed": {
+                    "type": "number"
+                },
+                "sample_site_section": {
+                    "type": "number"
+                },
+                "water_body_research_id": {
+                    "type": "string"
+                },
+                "width_sample_site": {
+                    "type": "number"
                 }
             }
         },
@@ -1742,6 +2487,57 @@ const docTemplate = `{
                 }
             }
         },
+        "dtos.ResearchMediaItemResponse": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "dtos.ResearchMediaListResponse": {
+            "type": "object",
+            "properties": {
+                "media": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dtos.ResearchMediaItemResponse"
+                    }
+                },
+                "media_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "water_body_research_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "dtos.TurbidityAnalysisResponse": {
+            "type": "object",
+            "properties": {
+                "date": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "ntu": {
+                    "type": "number"
+                },
+                "quality_status": {
+                    "type": "string"
+                },
+                "water_body_research_id": {
+                    "type": "string"
+                }
+            }
+        },
         "dtos.UpdateFieldResearchRequest": {
             "type": "object",
             "properties": {
@@ -1756,6 +2552,34 @@ const docTemplate = `{
                 },
                 "start_date": {
                     "type": "string"
+                }
+            }
+        },
+        "dtos.UpdateFlowAnalysisRequest": {
+            "type": "object",
+            "properties": {
+                "date": {
+                    "type": "string"
+                },
+                "height_sample_site": {
+                    "type": "number"
+                },
+                "recorded_water_speed": {
+                    "type": "number"
+                },
+                "width_sample_site": {
+                    "type": "number"
+                }
+            }
+        },
+        "dtos.UpdateTurbidityAnalysisRequest": {
+            "type": "object",
+            "properties": {
+                "date": {
+                    "type": "string"
+                },
+                "ntu": {
+                    "type": "number"
                 }
             }
         },
@@ -1876,6 +2700,20 @@ const docTemplate = `{
                 }
             }
         },
+        "dtos.WaterBodyResearchSummary": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "is_published": {
+                    "type": "boolean"
+                },
+                "water_body_id": {
+                    "type": "string"
+                }
+            }
+        },
         "dtos.WaterBodyResponse": {
             "type": "object",
             "properties": {
@@ -1973,6 +2811,20 @@ const docTemplate = `{
                 }
             }
         },
+        "wrappers.BaseResult-dtos_FlowAnalysisResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/dtos.FlowAnalysisResponse"
+                },
+                "errorMessage": {
+                    "type": "string"
+                },
+                "success": {
+                    "type": "boolean"
+                }
+            }
+        },
         "wrappers.BaseResult-dtos_LoginResponse": {
             "type": "object",
             "properties": {
@@ -1992,6 +2844,34 @@ const docTemplate = `{
             "properties": {
                 "data": {
                     "$ref": "#/definitions/dtos.MunicipioResponse"
+                },
+                "errorMessage": {
+                    "type": "string"
+                },
+                "success": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "wrappers.BaseResult-dtos_ResearchMediaListResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/dtos.ResearchMediaListResponse"
+                },
+                "errorMessage": {
+                    "type": "string"
+                },
+                "success": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "wrappers.BaseResult-dtos_TurbidityAnalysisResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/dtos.TurbidityAnalysisResponse"
                 },
                 "errorMessage": {
                     "type": "string"

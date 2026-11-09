@@ -20,6 +20,7 @@ func RegisterControllers(r *gin.Engine,
 	mediaController *controllers.MediaController,
 	waterBodyController *controllers.WaterBodyController,
 	fieldResearchController *controllers.FieldResearchController,
+	analysisController *controllers.AnalysisController,
 	authMiddleware *middlewares.AuthMiddleware,
 ) {
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
@@ -40,4 +41,5 @@ func RegisterControllers(r *gin.Engine,
 	mediaController.RegisterRoutes(api, authMiddleware)
 	waterBodyController.RegisterRoutes(api, authMiddleware)
 	fieldResearchController.RegisterRoutes(api, authMiddleware)
+	analysisController.RegisterRoutes(api, authMiddleware)
 }

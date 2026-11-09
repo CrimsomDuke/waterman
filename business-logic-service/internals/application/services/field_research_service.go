@@ -23,8 +23,11 @@ var (
 )
 
 type IFieldResearchService interface {
+	GetByID(id uuid.UUID) wrappers.BaseResult[*dtos.FieldResearchResponse]
 	Create(request dtos.CreateFieldResearchRequest) wrappers.BaseResult[*dtos.FieldResearchResponse]
-	List(filters *domrepos.FieldResearchFilters, searchQuery *wrappers.SearchQuery) wrappers.PagedResult[*dtos.FieldResearchResponse]
+	// listScopeResearcherID restricts the listing to a single researcher
+	// (used when a Technician requests their OWN trips via the JWT context).
+	List(filters *domrepos.FieldResearchFilters, searchQuery *wrappers.SearchQuery, listScopeResearcherID *uuid.UUID) wrappers.PagedResult[*dtos.FieldResearchResponse]
 	Update(id uuid.UUID, request dtos.UpdateFieldResearchRequest) wrappers.BaseResult[*dtos.FieldResearchResponse]
 	Delete(id uuid.UUID) wrappers.BaseResult[bool]
 	AssignWaterBody(fieldResearchID, waterBodyID uuid.UUID) wrappers.BaseResult[*dtos.FieldResearchResponse]
@@ -49,6 +52,23 @@ func NewFieldResearchService(
 		userRepo:          userRepo,
 		waterBodyRepo:     waterBodyRepo,
 	}
+}
+
+func (s *fieldResearchService) GetByID(id uuid.UUID) wrappers.BaseResult[*dtos.FieldResearchResponse] {
+	fieldResearch, err := s.fieldResearchRepo.GetByID(id)
+	if err != nil {
+		return wrappers.NewErrorBaseResult[*dtos.FieldResearchResponse](fmt.Sprintf("failed to fetch field research: %v", err))
+	}
+	if fieldResearch == nil {
+		return wrappers.NewErrorBaseResult[*dtos.FieldResearchResponse](ErrFieldResearchNotFound.Error())
+	}
+
+	response, err := s.buildResponse(fieldResearch)
+	if err != nil {
+		return wrappers.NewErrorBaseResult[*dtos.FieldResearchResponse](fmt.Sprintf("failed to load field research: %v", err))
+	}
+
+	return wrappers.NewSuccessBaseResult(response)
 }
 
 func (s *fieldResearchService) Create(request dtos.CreateFieldResearchRequest) wrappers.BaseResult[*dtos.FieldResearchResponse] {
@@ -93,9 +113,15 @@ func (s *fieldResearchService) Create(request dtos.CreateFieldResearchRequest) w
 	return wrappers.NewSuccessBaseResult(response)
 }
 
-func (s *fieldResearchService) List(filters *domrepos.FieldResearchFilters, searchQuery *wrappers.SearchQuery) wrappers.PagedResult[*dtos.FieldResearchResponse] {
+func (s *fieldResearchService) List(filters *domrepos.FieldResearchFilters, searchQuery *wrappers.SearchQuery, listScopeResearcherID *uuid.UUID) wrappers.PagedResult[*dtos.FieldResearchResponse] {
 	if searchQuery == nil {
 		searchQuery = wrappers.NewSearchQuery("", 1, 10)
+	}
+
+	// Technicians may only see the trips assigned to them: the JWT
+	// ResearcherID claim overrides any client-provided filters.
+	if listScopeResearcherID != nil {
+		filters = &domrepos.FieldResearchFilters{ResearcherID: listScopeResearcherID}
 	}
 
 	result, err := s.fieldResearchRepo.List(filters, searchQuery)
@@ -236,14 +262,15 @@ func (s *fieldResearchService) AssignWaterBody(fieldResearchID, waterBodyID uuid
 	return wrappers.NewSuccessBaseResult(response)
 }
 
-// buildResponse enriches a FieldResearch with its assigned water body IDs.
+// buildResponse enriches a FieldResearch with its sampling-site junction
+// records (WaterBodyResearch), exposing both the water body IDs and the
+// junction IDs used for analyses and media.
 func (s *fieldResearchService) buildResponse(fieldResearch *researchs.FieldResearch) (*dtos.FieldResearchResponse, error) {
-	waterBodyIDs, err := s.fieldResearchRepo.GetWaterBodyIDs(fieldResearch.ID)
+	junctions, err := s.fieldResearchRepo.GetWaterBodyResearches(fieldResearch.ID)
 	if err != nil {
 		return nil, err
 	}
+	fieldResearch.Researches = junctions
 
-	response := mappers.ToFieldResearchResponse(fieldResearch)
-	response.WaterBodyIDs = waterBodyIDs
-	return response, nil
+	return mappers.ToFieldResearchResponse(fieldResearch), nil
 }

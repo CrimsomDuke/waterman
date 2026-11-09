@@ -9,18 +9,25 @@ import (
 
 func ToFieldResearchResponse(fieldResearch *researchs.FieldResearch) *dtos.FieldResearchResponse {
 	waterBodyIDs := make([]uuid.UUID, 0, len(fieldResearch.Researches))
+	waterBodyResearches := make([]dtos.WaterBodyResearchSummary, 0, len(fieldResearch.Researches))
 	for _, junction := range fieldResearch.Researches {
 		waterBodyIDs = append(waterBodyIDs, junction.WaterBodyID)
+		waterBodyResearches = append(waterBodyResearches, dtos.WaterBodyResearchSummary{
+			ID:          junction.ID,
+			WaterBodyID: junction.WaterBodyID,
+			IsPublished: junction.IsPublished,
+		})
 	}
 
 	return &dtos.FieldResearchResponse{
-		ID:           fieldResearch.ID,
-		ResearcherID: fieldResearch.ResearcherID,
-		Name:         fieldResearch.Name,
-		StartDate:    fieldResearch.StartDate,
-		EndDate:      fieldResearch.EndDate,
-		Description:  fieldResearch.Description,
-		WaterBodyIDs: waterBodyIDs,
+		ID:                  fieldResearch.ID,
+		ResearcherID:        fieldResearch.ResearcherID,
+		Name:                fieldResearch.Name,
+		StartDate:           fieldResearch.StartDate,
+		EndDate:             fieldResearch.EndDate,
+		Description:         fieldResearch.Description,
+		WaterBodyIDs:        waterBodyIDs,
+		WaterBodyResearches: waterBodyResearches,
 	}
 }
 

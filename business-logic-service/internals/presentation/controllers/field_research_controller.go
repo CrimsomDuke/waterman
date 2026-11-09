@@ -25,14 +25,54 @@ func NewFieldResearchController(fieldResearchService appservices.IFieldResearchS
 	}
 }
 
-// RegisterRoutes registers the field research management endpoints (Admin).
+// RegisterRoutes registers the field research endpoints. Listing is available
+// to any authenticated user (technicians only see their OWN trips via the JWT
+// context); all other operations are Admin-only.
 func (c *FieldResearchController) RegisterRoutes(g *gin.RouterGroup, authMiddleware *middlewares.AuthMiddleware) {
+	reader := g.Group("/field-researches", authMiddleware.Handle())
+	reader.GET("", c.List)
+
 	admin := g.Group("/field-researches", authMiddleware.Handle(), authMiddleware.RequireRole(enums.RoleAdmin))
+	admin.GET("/:id", c.Get)
 	admin.POST("", c.Create)
-	admin.GET("", c.List)
 	admin.PUT("/:id", c.Update)
 	admin.DELETE("/:id", c.Delete)
 	admin.POST("/:id/water-bodies", c.AssignWaterBody)
+}
+
+// GET /api/v1/field-researches/:id
+
+// Get godoc
+// @Summary 	Get a Field Research by ID (Admin)
+// @Description Returns a single Field Research trip, including its assigned water body IDs.
+// @Tags 		FieldResearches
+// @Produce 	json
+// @Security 	BearerAuth
+// @Param 		id path string true "Field Research ID"
+// @Success 	200 {object} wrappers.BaseResult[dtos.FieldResearchResponse]
+// @Failure 	400 {object} wrappers.BaseResult[any]
+// @Failure 	404 {object} wrappers.BaseResult[any]
+// @Failure 	403 {object} wrappers.BaseResult[any]
+// @Failure 	500 {object} wrappers.BaseResult[any]
+// @Router 		/field-researches/{id} [get]
+func (c *FieldResearchController) Get(ctx *gin.Context) {
+	id, err := uuid.Parse(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, wrappers.NewErrorBaseResult[any]("malformed field research ID"))
+		return
+	}
+
+	result := c.fieldResearchService.GetByID(id)
+	if !result.Success {
+		if result.ErrorMessage != nil && *result.ErrorMessage == appservices.ErrFieldResearchNotFound.Error() {
+			ctx.JSON(http.StatusNotFound, wrappers.NewErrorBaseResult[any](*result.ErrorMessage))
+			return
+		}
+		ctx.JSON(http.StatusInternalServerError, wrappers.NewErrorBaseResult[any](*result.ErrorMessage))
+		return
+	}
+
+	ctx.JSON(http.StatusOK, result)
 }
 
 // POST /api/v1/field-researches
@@ -54,7 +94,7 @@ func (c *FieldResearchController) RegisterRoutes(g *gin.RouterGroup, authMiddlew
 func (c *FieldResearchController) Create(ctx *gin.Context) {
 	var request dtos.CreateFieldResearchRequest
 	if err := ctx.ShouldBindJSON(&request); err != nil {
-		ctx.JSON(http.StatusBadRequest, wrappers.NewErrorBaseResult[any]("invalid field research payload"))
+		ctx.JSON(http.StatusBadRequest, wrappers.NewErrorBaseResult[any]("invalid field research payload: "+err.Error()))
 		return
 	}
 
@@ -125,13 +165,26 @@ func (c *FieldResearchController) List(ctx *gin.Context) {
 	pageNumber, _ := strconv.Atoi(ctx.DefaultQuery("pageNumber", "1"))
 	pageSize, _ := strconv.Atoi(ctx.DefaultQuery("pageSize", "10"))
 
-	result := c.fieldResearchService.List(filters, wrappers.NewSearchQuery(searchTerm, pageNumber, pageSize))
+	result := c.fieldResearchService.List(filters, wrappers.NewSearchQuery(searchTerm, pageNumber, pageSize), c.listScopeResearcherID(ctx))
 	if !result.Success {
 		ctx.JSON(http.StatusInternalServerError, result)
 		return
 	}
 
 	ctx.JSON(http.StatusOK, result)
+}
+
+// listScopeResearcherID restricts trips to the technician's OWN assignments
+// when the caller is a technician (BDD §6: their JWT ResearcherID context).
+func (c *FieldResearchController) listScopeResearcherID(ctx *gin.Context) *uuid.UUID {
+	claims, ok := middlewares.GetTokenClaims(ctx)
+	if !ok {
+		return nil
+	}
+	if claims.RoleName == enums.RoleTechnician && claims.ResearcherID != nil {
+		return claims.ResearcherID
+	}
+	return nil
 }
 
 // PUT /api/v1/field-researches/:id

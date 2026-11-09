@@ -25,14 +25,17 @@ type UpdateFieldResearchRequest struct {
 }
 
 // FieldResearchResponse exposes a Field Research record and its water bodies.
+// WaterBodyResearches carries the junction (sampling-site) IDs Technicians
+// target when registering analyses and sampling media.
 type FieldResearchResponse struct {
-	ID           uuid.UUID   `json:"id"`
-	ResearcherID uuid.UUID   `json:"researcher_id"`
-	Name         string      `json:"name"`
-	StartDate    time.Time   `json:"start_date"`
-	EndDate      *time.Time  `json:"end_date"`
-	Description  string      `json:"description"`
-	WaterBodyIDs []uuid.UUID `json:"water_body_ids"`
+	ID                  uuid.UUID                  `json:"id"`
+	ResearcherID        uuid.UUID                  `json:"researcher_id"`
+	Name                string                     `json:"name"`
+	StartDate           time.Time                  `json:"start_date"`
+	EndDate             *time.Time                 `json:"end_date"`
+	Description         string                     `json:"description"`
+	WaterBodyIDs        []uuid.UUID                `json:"water_body_ids"`
+	WaterBodyResearches []WaterBodyResearchSummary `json:"water_body_researches"`
 }
 
 // AssignWaterBodyRequest links a Water Body to a Field Research trip.

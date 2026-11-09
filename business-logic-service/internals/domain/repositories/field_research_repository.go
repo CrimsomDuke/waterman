@@ -12,6 +12,7 @@ type FieldResearchFilters struct {
 	DepartamentoID *uuid.UUID
 	WaterBodyID    *uuid.UUID
 	TechnicianID   *uuid.UUID // The technician's User ID; resolved to the researchers table in SQL
+	ResearcherID   *uuid.UUID // Direct researcher filter; used to scope technicians to THEIR OWN trips (JWT context)
 }
 
 type IFieldResearchRepository interface {
@@ -28,5 +29,5 @@ type IFieldResearchRepository interface {
 	// Water Body assignment (WaterBodyResearch junction records).
 	HasWaterBody(fieldResearchID, waterBodyID uuid.UUID) (bool, error)
 	AssignWaterBody(junction *researchs.WaterBodyResearch) error
-	GetWaterBodyIDs(fieldResearchID uuid.UUID) ([]uuid.UUID, error)
+	GetWaterBodyResearches(fieldResearchID uuid.UUID) ([]researchs.WaterBodyResearch, error)
 }

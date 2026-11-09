@@ -17,7 +17,7 @@ The backend ecosystem consists of two microservices:
 
 - [x] **Authentication:** Handled via JSON Web Tokens (JWT). Passwords must be hashed using bcrypt before storage. (done 2026-11-08)
 - [x] **Authorization:** A JWT validation middleware must intercept protected routes. It must inject the UserID and Role (Admin vs. Technician) into the Gin context. The token must also carry the `ResearcherID` claim (for Technicians) so the Application layer can enforce trip ownership checks without extra queries. (done 2026-11-08)
-- [x] **Calculated Fields:** Domain logic (like Flow Q = A*V and NTU categorization) must be executed in the Application layer before persisting to the Database. (pending §6)
+- [x] **Calculated Fields:** Domain logic (like Flow Q = A*V and NTU categorization) must be executed in the Application layer before persisting to the Database. (done 2026-11-08; §6: the analysis service invokes FlowAnalysis.CalculateFlow()/GetQualityStatus() in the Application layer before persisting; verified live with recalculated updates)
 - [x] **Soft Deletes / Restrictions:** Enforce strict domain rules (e.g., cannot delete field trips if they have samples). (done 2026-11-08; technician deletion, water body deletion and field research edit/delete restrictions all enforced and verified)
 - [x] **Service Decoupling:** Waterman must not store or process binary file content itself. It only accepts multipart uploads proxied straight through to the MGS (via its Infrastructure `MediaService` HTTP client), and thereafter only stores UUID references to files managed by the MGS. (done 2026-11-08)
 - [x] **Media Deletion Ordering:** When removing media relationships, junction records are always deleted from the Waterman database FIRST, and only afterwards is the file purged from the MGS. Orphaned files in the MGS are acceptable and can be cleaned up manually. (done 2026-11-08; verified with a live MGS purge)
@@ -131,7 +131,7 @@ The backend ecosystem consists of two microservices:
   - **Then** the file is streamed straight to the MGS, which stores it and returns the new MediaFile ID
   - **And** the Waterman service returns the ID along with the client-provided file descriptor (name, mime type, size), never storing the bytes.
 
-- [ ] **Scenario: Reject Proxy-Upload when MGS is Unreachable**
+- [x] **Scenario: Reject Proxy-Upload when MGS is Unreachable** (done 2026-11-08; verified live by stopping the MGS: returns 500 "failed to store file on the Media Gateway Service: failed to reach the MGS: ... connection refused"; fast-fail before persisting anything, and the gallery read stays 200 since it only touches BLS junction data)
   - **Given** any authenticated user
   - **When** they submit a multipart upload while the MGS is down or unreachable
   - **Then** the Waterman service returns a 500 status with an explanatory error and no binary content is stored anywhere.
@@ -176,6 +176,12 @@ The backend ecosystem consists of two microservices:
   - **And** the Waterman service never reads nor streams the binary content itself.
   - **And** the request is rejected with 404 when the Water Body does not exist.
 
+- [x] **Scenario: Retrieve Water Body by ID** (done 2026-11-08; GET /water-bodies/:id, available to any authenticated user; 404 on unknown ID, 400 on malformed ID)
+  - **Given** an authenticated user (Admin or Technician)
+  - **When** they request an existing Water Body by ID
+  - **Then** the system returns the Water Body details.
+  - **And** the request is rejected with 404 when the Water Body does not exist.
+
 ### 5. Field Research Scheduling (Admin)
 
 - [x] **Scenario: Create Field Research Trip** (done 2026-11-08; admin submits the technician's User ID, resolved to its Researcher record)
@@ -214,14 +220,20 @@ The backend ecosystem consists of two microservices:
   - **When** they request a list of Field Researches
   - **Then** the system returns all trips, optionally filtered by Departamento, Water Body, or Technician.
 
+- [x] **Scenario: Retrieve Field Research by ID** (done 2026-11-08; GET /field-researches/:id, Admin-only; includes researcher_id and the assigned water_body_ids; 404 on unknown ID, 403 for non-Admins)
+  - **Given** an authenticated Admin
+  - **When** they request an existing Field Research by ID
+  - **Then** the system returns the trip details, its Researcher and its assigned Water Bodies.
+  - **And** the request is rejected with 404 when the trip does not exist.
+
 ### 6. Sampling & Analyses (Technician)
 
-- [ ] **Scenario: View Assigned Field Researches (Technician)**
+- [x] **Scenario: View Assigned Field Researches (Technician)** (done 2026-11-08; GET /field-researches is role-aware: Technicians get ONLY their own trips via the JWT ResearcherID claim, which overrides any client-provided technicianId filter)
   - **Given** an authenticated Technician
   - **When** they request their Field Researches
   - **Then** the system uses their JWT context to return ONLY trips assigned to their specific ResearcherID.
 
-- [ ] **Scenario: Register Flow Analysis**
+- [x] **Scenario: Register Flow Analysis** (done 2026-11-08; POST /water-body-researches/:id/flow-analyses; verified Area=4.5, FlowQ=9 for speed=2/width=3/height=1.5; admin 403, foreign technician 403, non-existent site 404, negative measurements 400)
   - **Given** an authenticated Technician
   - **When** they submit a Flow Analysis payload (RecordedWaterSpeed, WidthSampleSite, HeightSampleSite) for a specific WaterBodyResearchID
   - **Then** the system verifies the WaterBodyResearch belongs to a Field Research trip assigned to the Technician's ResearcherID (rejecting with 403 Forbidden otherwise)
@@ -229,38 +241,38 @@ The backend ecosystem consists of two microservices:
   - **And** calculates CalculatedFlowQ (Q = Area * Speed)
   - **And** persists the record.
 
-- [ ] **Scenario: Update Flow Analysis**
+- [x] **Scenario: Update Flow Analysis** (done 2026-11-08; PUT /analyses/flow/:analysisId; verified recalc (speed 2→4, depth 1.5→2 → Area=6, FlowQ=24); admin/non-owner updates rejected with 403)
   - **Given** an authenticated Technician
   - **When** they submit updated measurements for their own existing Flow Analysis
   - **Then** the system recalculates Area and FlowQ before persisting the updates.
 
-- [ ] **Scenario: Delete Flow Analysis**
+- [x] **Scenario: Delete Flow Analysis** (done 2026-11-08; DELETE /analyses/flow/:analysisId; owner 200, re-delete 404, other technician 403, Admin may delete any record)
   - **Given** an authenticated Technician or Admin
   - **When** they request to delete their own specific Flow Analysis record
   - **Then** the system removes the record from the database.
 
-- [ ] **Scenario: Register Turbidity Analysis**
+- [x] **Scenario: Register Turbidity Analysis** (done 2026-11-08; POST /water-body-researches/:id/turbidity-analyses; response includes the textual quality_status from the NTU bracket rules; NTU=60 -> "Agua muy turbia"; negative NTU 400, admin 403)
   - **Given** an authenticated Technician
   - **When** they submit a Turbidity Analysis payload (NTU value, Date) for a specific WaterBodyResearchID
   - **Then** the system verifies the WaterBodyResearch belongs to a Field Research trip assigned to the Technician's ResearcherID (rejecting with 403 Forbidden otherwise)
   - **And** validates the NTU payload (non-negative numeric value) and persists the record.
 
-- [ ] **Scenario: Update Turbidity Analysis**
+- [x] **Scenario: Update Turbidity Analysis** (done 2026-11-08; PUT /analyses/turbidity/:analysisId; owner recorrects NTU; foreign technician updates rejected 403)
   - **Given** an authenticated Technician
   - **When** they submit a corrected NTU value for their own existing Turbidity Analysis
   - **Then** the system updates the record.
 
-- [ ] **Scenario: Delete Turbidity Analysis**
+- [x] **Scenario: Delete Turbidity Analysis** (done 2026-11-08; DELETE /analyses/turbidity/:analysisId; Admin may delete any record 200, re-delete 404)
   - **Given** an authenticated Technician or Admin
   - **When** they request to delete their own specific Turbidity Analysis record
   - **Then** the system removes the record from the database.
 
-- [ ] **Scenario: Link Media Gallery to Sampling/Analysis**
+- [x] **Scenario: Link Media Gallery to Sampling/Analysis** (done 2026-11-08; POST /water-body-researches/:id/media; opaque UUIDs, no MGS existence check; owner links 201, foreign technician 403; gallery readable at GET /water-body-researches/:id/media with MGS access URLs)
   - **Given** an authenticated Technician
   - **When** they submit a payload containing MediaFile IDs (previously uploaded through the BLS proxy to the Media Gateway Service) to associate with their field data (their own WaterBodyResearch)
   - **Then** the system creates junction records mapping the WaterBodyResearch ID to the external MediaFile IDs (stored as opaque UUIDs; no extra MGS existence check is performed).
 
-- [ ] **Scenario: Unlink Media from Sampling/Analysis**
+- [x] **Scenario: Unlink Media from Sampling/Analysis** (done 2026-11-08; DELETE /water-body-researches/:id/media/:mediaId; verified with a live MGS: file served 200 before unlink, gone (404) after the junction-first purge)
   - **Given** an authenticated Technician or Admin
   - **When** they request to remove a specific MediaFile ID from their own WaterBodyResearch gallery
   - **Then** the system deletes the junction record first
