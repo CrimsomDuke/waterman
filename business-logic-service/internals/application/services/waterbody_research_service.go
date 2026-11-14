@@ -21,6 +21,11 @@ type IWaterBodyResearchService interface {
 	GetMedia(ctx context.Context, waterBodyResearchID uuid.UUID, claims *domservices.TokenClaims) wrappers.BaseResult[*dtos.ResearchMediaListResponse]
 	LinkMedia(ctx context.Context, waterBodyResearchID uuid.UUID, claims *domservices.TokenClaims, request dtos.LinkMediaRequest) wrappers.BaseResult[*dtos.ResearchMediaListResponse]
 	UnlinkMedia(ctx context.Context, waterBodyResearchID, mediaID uuid.UUID, claims *domservices.TokenClaims) wrappers.BaseResult[bool]
+
+	// Review & Publishing (Admin; enforced by the controller role guard).
+	SetInformationArticle(ctx context.Context, waterBodyResearchID uuid.UUID, request dtos.SetInformationArticleRequest) wrappers.BaseResult[*dtos.WaterBodyResearchResponse]
+	Publish(ctx context.Context, waterBodyResearchID uuid.UUID) wrappers.BaseResult[*dtos.WaterBodyResearchResponse]
+	Unpublish(ctx context.Context, waterBodyResearchID uuid.UUID) wrappers.BaseResult[*dtos.WaterBodyResearchResponse]
 }
 
 type waterBodyResearchService struct {
@@ -122,4 +127,83 @@ func (s *waterBodyResearchService) UnlinkMedia(ctx context.Context, waterBodyRes
 // the binary content directly; the BLS only exposes references.
 func (s *waterBodyResearchService) buildMediaURL(mediaID uuid.UUID) string {
 	return fmt.Sprintf("%s/api/v1/media/%s", s.mgsPublicURL, mediaID)
+}
+
+// ---------- Review & Publishing (BDD §7, Admin-only) ----------
+
+// SetInformationArticle updates the informative text attached to a junction
+// record. Empty strings are allowed (clearing the article).
+func (s *waterBodyResearchService) SetInformationArticle(_ context.Context, waterBodyResearchID uuid.UUID, request dtos.SetInformationArticleRequest) wrappers.BaseResult[*dtos.WaterBodyResearchResponse] {
+	junction, err := s.waterBodyResearchRepo.GetByID(waterBodyResearchID)
+	if err != nil {
+		return wrappers.NewErrorBaseResult[*dtos.WaterBodyResearchResponse](fmt.Sprintf("failed to fetch sampling site: %v", err))
+	}
+	if junction == nil {
+		return wrappers.NewErrorBaseResult[*dtos.WaterBodyResearchResponse](ErrWaterBodyResearchNotFound.Error())
+	}
+
+	if err := s.waterBodyResearchRepo.SetInformationArticle(waterBodyResearchID, request.InformationArticle); err != nil {
+		return wrappers.NewErrorBaseResult[*dtos.WaterBodyResearchResponse](fmt.Sprintf("failed to update the information article: %v", err))
+	}
+
+	updated, err := s.waterBodyResearchRepo.GetByID(waterBodyResearchID)
+	if err != nil {
+		return wrappers.NewErrorBaseResult[*dtos.WaterBodyResearchResponse](fmt.Sprintf("failed to fetch sampling site: %v", err))
+	}
+
+	return wrappers.NewSuccessBaseResult(mappers.ToWaterBodyResearchResponse(updated))
+}
+
+// Publish flags a junction as published, requiring at least one attached
+// Flow or Turbidity analysis (400 otherwise, BDD §7).
+func (s *waterBodyResearchService) Publish(_ context.Context, waterBodyResearchID uuid.UUID) wrappers.BaseResult[*dtos.WaterBodyResearchResponse] {
+	junction, err := s.waterBodyResearchRepo.GetByID(waterBodyResearchID)
+	if err != nil {
+		return wrappers.NewErrorBaseResult[*dtos.WaterBodyResearchResponse](fmt.Sprintf("failed to fetch sampling site: %v", err))
+	}
+	if junction == nil {
+		return wrappers.NewErrorBaseResult[*dtos.WaterBodyResearchResponse](ErrWaterBodyResearchNotFound.Error())
+	}
+
+	hasAnalyses, err := s.waterBodyResearchRepo.HasAnalyses(waterBodyResearchID)
+	if err != nil {
+		return wrappers.NewErrorBaseResult[*dtos.WaterBodyResearchResponse](fmt.Sprintf("failed to verify analyses: %v", err))
+	}
+	if !hasAnalyses {
+		return wrappers.NewErrorBaseResult[*dtos.WaterBodyResearchResponse](ErrResearchNotPublishable.Error())
+	}
+
+	if err := s.waterBodyResearchRepo.SetPublished(waterBodyResearchID, true); err != nil {
+		return wrappers.NewErrorBaseResult[*dtos.WaterBodyResearchResponse](fmt.Sprintf("failed to publish the sampling site: %v", err))
+	}
+
+	updated, err := s.waterBodyResearchRepo.GetByID(waterBodyResearchID)
+	if err != nil {
+		return wrappers.NewErrorBaseResult[*dtos.WaterBodyResearchResponse](fmt.Sprintf("failed to fetch sampling site: %v", err))
+	}
+
+	return wrappers.NewSuccessBaseResult(mappers.ToWaterBodyResearchResponse(updated))
+}
+
+// Unpublish flags a previously published junction as not published,
+// removing its analyses from the public portal (idempotent).
+func (s *waterBodyResearchService) Unpublish(_ context.Context, waterBodyResearchID uuid.UUID) wrappers.BaseResult[*dtos.WaterBodyResearchResponse] {
+	junction, err := s.waterBodyResearchRepo.GetByID(waterBodyResearchID)
+	if err != nil {
+		return wrappers.NewErrorBaseResult[*dtos.WaterBodyResearchResponse](fmt.Sprintf("failed to fetch sampling site: %v", err))
+	}
+	if junction == nil {
+		return wrappers.NewErrorBaseResult[*dtos.WaterBodyResearchResponse](ErrWaterBodyResearchNotFound.Error())
+	}
+
+	if err := s.waterBodyResearchRepo.SetPublished(waterBodyResearchID, false); err != nil {
+		return wrappers.NewErrorBaseResult[*dtos.WaterBodyResearchResponse](fmt.Sprintf("failed to unpublish the sampling site: %v", err))
+	}
+
+	updated, err := s.waterBodyResearchRepo.GetByID(waterBodyResearchID)
+	if err != nil {
+		return wrappers.NewErrorBaseResult[*dtos.WaterBodyResearchResponse](fmt.Sprintf("failed to fetch sampling site: %v", err))
+	}
+
+	return wrappers.NewSuccessBaseResult(mappers.ToWaterBodyResearchResponse(updated))
 }

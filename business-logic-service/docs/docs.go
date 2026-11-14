@@ -1120,6 +1120,73 @@ const docTemplate = `{
                 }
             }
         },
+        "/public/water-bodies": {
+            "get": {
+                "description": "Unauthenticated landing data: water bodies with at least one published WaterBodyResearch, each with the textual quality status derived from the most recent published NTU value and the main gallery media.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Public"
+                ],
+                "summary": "List public water bodies",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-array_dtos_PublicWaterBodySummary"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/public/water-bodies/{id}": {
+            "get": {
+                "description": "Unauthenticated read-only view: water body details, the information article of each published research, the history of its published Flow and Turbidity analyses, plus its main gallery and sampling media references.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Public"
+                ],
+                "summary": "View public water body details",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Water Body ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-dtos_PublicWaterBodyDetails"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    }
+                }
+            }
+        },
         "/users": {
             "get": {
                 "security": [
@@ -1885,6 +1952,70 @@ const docTemplate = `{
                 }
             }
         },
+        "/water-body-researches/{id}/article": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Updates the informative text attached to a WaterBodyResearch junction record.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ReviewPublishing"
+                ],
+                "summary": "Add an information article to a sampling site (Admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "WaterBodyResearch ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Information article payload",
+                        "name": "article",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dtos.SetInformationArticleRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-dtos_WaterBodyResearchResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    }
+                }
+            }
+        },
         "/water-body-researches/{id}/flow-analyses": {
             "post": {
                 "security": [
@@ -2140,6 +2271,64 @@ const docTemplate = `{
                 }
             }
         },
+        "/water-body-researches/{id}/publish": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Flags a sampling site as published, making its attached analyses visible on the public portal. Requires at least ONE attached Flow or Turbidity analysis (400 otherwise).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ReviewPublishing"
+                ],
+                "summary": "Publish a Water Body Research (Admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "WaterBodyResearch ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-dtos_WaterBodyResearchResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    }
+                }
+            }
+        },
         "/water-body-researches/{id}/turbidity-analyses": {
             "post": {
                 "security": [
@@ -2187,6 +2376,58 @@ const docTemplate = `{
                         "description": "Bad Request",
                         "schema": {
                             "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/water-body-researches/{id}/unpublish": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Flags a previously published sampling site as unpublished, removing its attached analyses from the public portal.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ReviewPublishing"
+                ],
+                "summary": "Unpublish a Water Body Research (Admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "WaterBodyResearch ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-dtos_WaterBodyResearchResponse"
                         }
                     },
                     "403": {
@@ -2487,6 +2728,123 @@ const docTemplate = `{
                 }
             }
         },
+        "dtos.PublicPublishedResearch": {
+            "type": "object",
+            "properties": {
+                "flow_analyses": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dtos.FlowAnalysisResponse"
+                    }
+                },
+                "id": {
+                    "type": "string"
+                },
+                "information_article": {
+                    "type": "string"
+                },
+                "turbidity_analyses": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dtos.TurbidityAnalysisResponse"
+                    }
+                }
+            }
+        },
+        "dtos.PublicWaterBodyDetails": {
+            "type": "object",
+            "properties": {
+                "community_id": {
+                    "type": "string"
+                },
+                "height": {
+                    "type": "number"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "lat": {
+                    "type": "number"
+                },
+                "long": {
+                    "type": "number"
+                },
+                "media": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dtos.WaterBodyMediaItemResponse"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "published_researches": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dtos.PublicPublishedResearch"
+                    }
+                },
+                "sampling_media": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dtos.WaterBodyMediaItemResponse"
+                    }
+                },
+                "type": {
+                    "type": "string"
+                },
+                "width": {
+                    "type": "number"
+                }
+            }
+        },
+        "dtos.PublicWaterBodySummary": {
+            "type": "object",
+            "properties": {
+                "community_id": {
+                    "type": "string"
+                },
+                "height": {
+                    "type": "number"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "lat": {
+                    "type": "number"
+                },
+                "latest_ntu": {
+                    "type": "number"
+                },
+                "latest_sample_date": {
+                    "type": "string"
+                },
+                "long": {
+                    "type": "number"
+                },
+                "media": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dtos.WaterBodyMediaItemResponse"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "published_research_count": {
+                    "type": "integer"
+                },
+                "quality_status": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                },
+                "width": {
+                    "type": "number"
+                }
+            }
+        },
         "dtos.ResearchMediaItemResponse": {
             "type": "object",
             "properties": {
@@ -2514,6 +2872,14 @@ const docTemplate = `{
                     }
                 },
                 "water_body_research_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "dtos.SetInformationArticleRequest": {
+            "type": "object",
+            "properties": {
+                "information_article": {
                     "type": "string"
                 }
             }
@@ -2700,10 +3066,33 @@ const docTemplate = `{
                 }
             }
         },
+        "dtos.WaterBodyResearchResponse": {
+            "type": "object",
+            "properties": {
+                "field_research_id": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "information_article": {
+                    "type": "string"
+                },
+                "is_published": {
+                    "type": "boolean"
+                },
+                "water_body_id": {
+                    "type": "string"
+                }
+            }
+        },
         "dtos.WaterBodyResearchSummary": {
             "type": "object",
             "properties": {
                 "id": {
+                    "type": "string"
+                },
+                "information_article": {
                     "type": "string"
                 },
                 "is_published": {
@@ -2747,6 +3136,23 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "data": {},
+                "errorMessage": {
+                    "type": "string"
+                },
+                "success": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "wrappers.BaseResult-array_dtos_PublicWaterBodySummary": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dtos.PublicWaterBodySummary"
+                    }
+                },
                 "errorMessage": {
                     "type": "string"
                 },
@@ -2853,6 +3259,20 @@ const docTemplate = `{
                 }
             }
         },
+        "wrappers.BaseResult-dtos_PublicWaterBodyDetails": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/dtos.PublicWaterBodyDetails"
+                },
+                "errorMessage": {
+                    "type": "string"
+                },
+                "success": {
+                    "type": "boolean"
+                }
+            }
+        },
         "wrappers.BaseResult-dtos_ResearchMediaListResponse": {
             "type": "object",
             "properties": {
@@ -2914,6 +3334,20 @@ const docTemplate = `{
             "properties": {
                 "data": {
                     "$ref": "#/definitions/dtos.WaterBodyMediaListResponse"
+                },
+                "errorMessage": {
+                    "type": "string"
+                },
+                "success": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "wrappers.BaseResult-dtos_WaterBodyResearchResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/dtos.WaterBodyResearchResponse"
                 },
                 "errorMessage": {
                     "type": "string"

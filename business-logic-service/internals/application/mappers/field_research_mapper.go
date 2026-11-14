@@ -13,9 +13,10 @@ func ToFieldResearchResponse(fieldResearch *researchs.FieldResearch) *dtos.Field
 	for _, junction := range fieldResearch.Researches {
 		waterBodyIDs = append(waterBodyIDs, junction.WaterBodyID)
 		waterBodyResearches = append(waterBodyResearches, dtos.WaterBodyResearchSummary{
-			ID:          junction.ID,
-			WaterBodyID: junction.WaterBodyID,
-			IsPublished: junction.IsPublished,
+			ID:                 junction.ID,
+			WaterBodyID:        junction.WaterBodyID,
+			InformationArticle: junction.InformationArticle,
+			IsPublished:        junction.IsPublished,
 		})
 	}
 

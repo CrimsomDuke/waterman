@@ -75,6 +75,7 @@ func main() {
 	flowAnalysisRepo := repositories.NewFlowAnalysisRepository(gormDB)
 	turbidityAnalysisRepo := repositories.NewTurbidityAnalysisRepository(gormDB)
 	waterBodyResearchRepo := repositories.NewWaterBodyResearchRepository(gormDB)
+	publicPortalRepo := repositories.NewPublicPortalRepository(gormDB)
 	tokenService := infraservices.NewTokenService(jwtSecret, jwtExpirationSeconds)
 	mediaService := infraservices.NewMediaService(mediaGatewayURL)
 
@@ -87,6 +88,7 @@ func main() {
 	fieldResearchService := services.NewFieldResearchService(fieldResearchRepo, researcherRepo, userRepo, waterBodyRepo)
 	analysisService := services.NewAnalysisService(flowAnalysisRepo, turbidityAnalysisRepo, waterBodyResearchRepo)
 	waterBodyResearchService := services.NewWaterBodyResearchService(waterBodyResearchRepo, mediaService, mgsPublicURL)
+	publicPortalService := services.NewPublicPortalService(publicPortalRepo, waterBodyRepo, mgsPublicURL)
 
 	// Presentation Layer
 	authMiddleware := middlewares.NewAuthMiddleware(tokenService)
@@ -97,6 +99,7 @@ func main() {
 	waterBodyController := controllers.NewWaterBodyController(waterBodyService)
 	fieldResearchController := controllers.NewFieldResearchController(fieldResearchService)
 	analysisController := controllers.NewAnalysisController(analysisService, waterBodyResearchService)
+	publicController := controllers.NewPublicController(publicPortalService)
 
 	// 5. HTTP server bootstrap
 	r := gin.Default()
@@ -104,7 +107,7 @@ func main() {
 	// Set maximum multipart memory limit for proxied file uploads (32 MB)
 	r.MaxMultipartMemory = 32 << 20
 
-	api_routes.RegisterControllers(r, authController, userController, locationController, mediaController, waterBodyController, fieldResearchController, analysisController, authMiddleware)
+	api_routes.RegisterControllers(r, authController, userController, locationController, mediaController, waterBodyController, fieldResearchController, analysisController, publicController, authMiddleware)
 
 	log.Printf("[Business Logic Service] Server starting on port :%s", port)
 	if err := r.Run(":" + port); err != nil {

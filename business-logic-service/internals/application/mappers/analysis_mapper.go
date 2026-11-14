@@ -30,6 +30,18 @@ func ToTurbidityAnalysisResponse(analysis *researchs.TurbidityAnalysis) *dtos.Tu
 	}
 }
 
+// ToWaterBodyResearchResponse maps a junction record after a review or
+// publish operation.
+func ToWaterBodyResearchResponse(junction *researchs.WaterBodyResearch) *dtos.WaterBodyResearchResponse {
+	return &dtos.WaterBodyResearchResponse{
+		ID:                 junction.ID,
+		WaterBodyID:        junction.WaterBodyID,
+		FieldResearchID:    junction.FieldResearchID,
+		InformationArticle: junction.InformationArticle,
+		IsPublished:        junction.IsPublished,
+	}
+}
+
 func ToResearchMediaListResponse(waterBodyResearchID uuid.UUID, mediaIDs []uuid.UUID, mediaURLBuilder func(uuid.UUID) string) *dtos.ResearchMediaListResponse {
 	if mediaIDs == nil {
 		mediaIDs = []uuid.UUID{}

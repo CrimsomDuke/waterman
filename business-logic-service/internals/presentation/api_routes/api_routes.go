@@ -21,6 +21,7 @@ func RegisterControllers(r *gin.Engine,
 	waterBodyController *controllers.WaterBodyController,
 	fieldResearchController *controllers.FieldResearchController,
 	analysisController *controllers.AnalysisController,
+	publicController *controllers.PublicController,
 	authMiddleware *middlewares.AuthMiddleware,
 ) {
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
@@ -42,4 +43,5 @@ func RegisterControllers(r *gin.Engine,
 	waterBodyController.RegisterRoutes(api, authMiddleware)
 	fieldResearchController.RegisterRoutes(api, authMiddleware)
 	analysisController.RegisterRoutes(api, authMiddleware)
+	publicController.RegisterRoutes(api) // Public portal: unauthenticated by design
 }

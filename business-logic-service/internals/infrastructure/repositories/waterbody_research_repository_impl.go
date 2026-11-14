@@ -69,3 +69,32 @@ func (r *waterBodyResearchRepository) RemoveMediaJunction(ctx context.Context, w
 	}
 	return result.RowsAffected > 0, nil
 }
+
+// HasAnalyses reports whether the junction has at least one Flow or Turbidity
+// analysis attached (publishing precondition, BDD §7).
+func (r *waterBodyResearchRepository) HasAnalyses(waterBodyResearchID uuid.UUID) (bool, error) {
+	var turbidityCount, flowCount int64
+	if err := r.db.Model(&researchs.TurbidityAnalysis{}).
+		Where("water_body_research_id = ?", waterBodyResearchID).
+		Count(&turbidityCount).Error; err != nil {
+		return false, err
+	}
+	if err := r.db.Model(&researchs.FlowAnalysis{}).
+		Where("water_body_research_id = ?", waterBodyResearchID).
+		Count(&flowCount).Error; err != nil {
+		return false, err
+	}
+	return turbidityCount > 0 || flowCount > 0, nil
+}
+
+func (r *waterBodyResearchRepository) SetInformationArticle(waterBodyResearchID uuid.UUID, article string) error {
+	return r.db.Model(&researchs.WaterBodyResearch{}).
+		Where("id = ?", waterBodyResearchID).
+		Update("information_article", article).Error
+}
+
+func (r *waterBodyResearchRepository) SetPublished(waterBodyResearchID uuid.UUID, published bool) error {
+	return r.db.Model(&researchs.WaterBodyResearch{}).
+		Where("id = ?", waterBodyResearchID).
+		Update("is_published", published).Error
+}

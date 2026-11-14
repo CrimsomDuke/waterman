@@ -20,4 +20,9 @@ type IWaterBodyResearchRepository interface {
 	AddMediaJunctions(ctx context.Context, junctions []*researchs.ResearchMedia) ([]uuid.UUID, error)
 	GetMediaIDs(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error)
 	RemoveMediaJunction(ctx context.Context, waterBodyResearchID, mediaID uuid.UUID) (bool, error)
+
+	// Review & Publishing workflow (BDD §7).
+	HasAnalyses(waterBodyResearchID uuid.UUID) (bool, error)
+	SetInformationArticle(waterBodyResearchID uuid.UUID, article string) error
+	SetPublished(waterBodyResearchID uuid.UUID, published bool) error
 }

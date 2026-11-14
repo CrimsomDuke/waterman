@@ -33,6 +33,12 @@ var (
 	ErrForbidden      = errors.New("insufficient permissions for this sampling site")
 	ErrInvalidNTU     = errors.New("ntu must be a non-negative numeric value")
 	ErrInvalidMeasure = errors.New("measurements must be non-negative numeric values")
+	// ErrResearchNotPublishable: publishing requires at least one attached
+	// Flow or Turbidity analysis (BDD §7).
+	ErrResearchNotPublishable = errors.New("water body research has no attached analyses and cannot be published")
+	// ErrWaterBodyNotPublished: the requested water body has no published
+	// research, so it is not part of the public portal (BDD §8).
+	ErrWaterBodyNotPublished = errors.New("water body has no published research")
 )
 
 // verifyWaterBodyResearchAccess resolves a WaterBodyResearch junction and

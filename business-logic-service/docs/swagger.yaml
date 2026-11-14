@@ -180,6 +180,83 @@ definitions:
       name:
         type: string
     type: object
+  dtos.PublicPublishedResearch:
+    properties:
+      flow_analyses:
+        items:
+          $ref: '#/definitions/dtos.FlowAnalysisResponse'
+        type: array
+      id:
+        type: string
+      information_article:
+        type: string
+      turbidity_analyses:
+        items:
+          $ref: '#/definitions/dtos.TurbidityAnalysisResponse'
+        type: array
+    type: object
+  dtos.PublicWaterBodyDetails:
+    properties:
+      community_id:
+        type: string
+      height:
+        type: number
+      id:
+        type: string
+      lat:
+        type: number
+      long:
+        type: number
+      media:
+        items:
+          $ref: '#/definitions/dtos.WaterBodyMediaItemResponse'
+        type: array
+      name:
+        type: string
+      published_researches:
+        items:
+          $ref: '#/definitions/dtos.PublicPublishedResearch'
+        type: array
+      sampling_media:
+        items:
+          $ref: '#/definitions/dtos.WaterBodyMediaItemResponse'
+        type: array
+      type:
+        type: string
+      width:
+        type: number
+    type: object
+  dtos.PublicWaterBodySummary:
+    properties:
+      community_id:
+        type: string
+      height:
+        type: number
+      id:
+        type: string
+      lat:
+        type: number
+      latest_ntu:
+        type: number
+      latest_sample_date:
+        type: string
+      long:
+        type: number
+      media:
+        items:
+          $ref: '#/definitions/dtos.WaterBodyMediaItemResponse'
+        type: array
+      name:
+        type: string
+      published_research_count:
+        type: integer
+      quality_status:
+        type: string
+      type:
+        type: string
+      width:
+        type: number
+    type: object
   dtos.ResearchMediaItemResponse:
     properties:
       id:
@@ -198,6 +275,11 @@ definitions:
           type: string
         type: array
       water_body_research_id:
+        type: string
+    type: object
+  dtos.SetInformationArticleRequest:
+    properties:
+      information_article:
         type: string
     type: object
   dtos.TurbidityAnalysisResponse:
@@ -318,9 +400,24 @@ definitions:
       water_body_id:
         type: string
     type: object
+  dtos.WaterBodyResearchResponse:
+    properties:
+      field_research_id:
+        type: string
+      id:
+        type: string
+      information_article:
+        type: string
+      is_published:
+        type: boolean
+      water_body_id:
+        type: string
+    type: object
   dtos.WaterBodyResearchSummary:
     properties:
       id:
+        type: string
+      information_article:
         type: string
       is_published:
         type: boolean
@@ -349,6 +446,17 @@ definitions:
   wrappers.BaseResult-any:
     properties:
       data: {}
+      errorMessage:
+        type: string
+      success:
+        type: boolean
+    type: object
+  wrappers.BaseResult-array_dtos_PublicWaterBodySummary:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/dtos.PublicWaterBodySummary'
+        type: array
       errorMessage:
         type: string
       success:
@@ -417,6 +525,15 @@ definitions:
       success:
         type: boolean
     type: object
+  wrappers.BaseResult-dtos_PublicWaterBodyDetails:
+    properties:
+      data:
+        $ref: '#/definitions/dtos.PublicWaterBodyDetails'
+      errorMessage:
+        type: string
+      success:
+        type: boolean
+    type: object
   wrappers.BaseResult-dtos_ResearchMediaListResponse:
     properties:
       data:
@@ -457,6 +574,15 @@ definitions:
     properties:
       data:
         $ref: '#/definitions/dtos.WaterBodyMediaListResponse'
+      errorMessage:
+        type: string
+      success:
+        type: boolean
+    type: object
+  wrappers.BaseResult-dtos_WaterBodyResearchResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dtos.WaterBodyResearchResponse'
       errorMessage:
         type: string
       success:
@@ -1306,6 +1432,54 @@ paths:
       summary: Create a Municipio (Admin)
       tags:
       - Locations
+  /public/water-bodies:
+    get:
+      description: 'Unauthenticated landing data: water bodies with at least one published
+        WaterBodyResearch, each with the textual quality status derived from the most
+        recent published NTU value and the main gallery media.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-array_dtos_PublicWaterBodySummary'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      summary: List public water bodies
+      tags:
+      - Public
+  /public/water-bodies/{id}:
+    get:
+      description: 'Unauthenticated read-only view: water body details, the information
+        article of each published research, the history of its published Flow and
+        Turbidity analyses, plus its main gallery and sampling media references.'
+      parameters:
+      - description: Water Body ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_PublicWaterBodyDetails'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      summary: View public water body details
+      tags:
+      - Public
   /users:
     get:
       description: Returns a paginated list of users, omitting password hashes.
@@ -1805,6 +1979,48 @@ paths:
       summary: Unlink media from a Water Body (Admin)
       tags:
       - WaterBodies
+  /water-body-researches/{id}/article:
+    put:
+      consumes:
+      - application/json
+      description: Updates the informative text attached to a WaterBodyResearch junction
+        record.
+      parameters:
+      - description: WaterBodyResearch ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Information article payload
+        in: body
+        name: article
+        required: true
+        schema:
+          $ref: '#/definitions/dtos.SetInformationArticleRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_WaterBodyResearchResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Add an information article to a sampling site (Admin)
+      tags:
+      - ReviewPublishing
   /water-body-researches/{id}/flow-analyses:
     post:
       consumes:
@@ -1975,6 +2191,45 @@ paths:
       summary: Unlink media from a sampling site
       tags:
       - Analyses
+  /water-body-researches/{id}/publish:
+    put:
+      description: Flags a sampling site as published, making its attached analyses
+        visible on the public portal. Requires at least ONE attached Flow or Turbidity
+        analysis (400 otherwise).
+      parameters:
+      - description: WaterBodyResearch ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_WaterBodyResearchResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Publish a Water Body Research (Admin)
+      tags:
+      - ReviewPublishing
   /water-body-researches/{id}/turbidity-analyses:
     post:
       consumes:
@@ -2022,6 +2277,40 @@ paths:
       summary: Register a Turbidity Analysis (Technician)
       tags:
       - Analyses
+  /water-body-researches/{id}/unpublish:
+    put:
+      description: Flags a previously published sampling site as unpublished, removing
+        its attached analyses from the public portal.
+      parameters:
+      - description: WaterBodyResearch ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-dtos_WaterBodyResearchResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wrappers.BaseResult-any'
+      security:
+      - BearerAuth: []
+      summary: Unpublish a Water Body Research (Admin)
+      tags:
+      - ReviewPublishing
 securityDefinitions:
   BearerAuth:
     description: Type "Bearer" followed by a space and your JWT token.

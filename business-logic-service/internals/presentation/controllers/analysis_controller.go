@@ -8,6 +8,7 @@ import (
 
 	"crimsomlabs.com/waterman/backend/internals/application/dtos"
 	appservices "crimsomlabs.com/waterman/backend/internals/application/services"
+	"crimsomlabs.com/waterman/backend/internals/domain/enums"
 	"crimsomlabs.com/waterman/backend/internals/domain/utils/wrappers"
 	"crimsomlabs.com/waterman/backend/internals/presentation/middlewares"
 )
@@ -60,6 +61,12 @@ func (c *AnalysisController) RegisterRoutes(g *gin.RouterGroup, authMiddleware *
 	routes.DELETE("/analyses/flow/:analysisId", c.DeleteFlow)
 	routes.PUT("/analyses/turbidity/:analysisId", c.UpdateTurbidity)
 	routes.DELETE("/analyses/turbidity/:analysisId", c.DeleteTurbidity)
+
+	// Review & Publishing (BDD §7, Admin-only)
+	admin := g.Group("/water-body-researches", authMiddleware.Handle(), authMiddleware.RequireRole(enums.RoleAdmin))
+	admin.PUT("/:id/article", c.SetInformationArticle)
+	admin.PUT("/:id/publish", c.Publish)
+	admin.PUT("/:id/unpublish", c.Unpublish)
 }
 
 // statusFor maps application error messages to HTTP status codes.
@@ -79,7 +86,8 @@ func (c *AnalysisController) statusFor(errorMessage *string) int {
 		msg == appservices.ErrForbidden.Error():
 		return http.StatusForbidden
 	case msg == appservices.ErrInvalidNTU.Error(),
-		msg == appservices.ErrInvalidMeasure.Error():
+		msg == appservices.ErrInvalidMeasure.Error(),
+		msg == appservices.ErrResearchNotPublishable.Error():
 		return http.StatusBadRequest
 	default:
 		return http.StatusInternalServerError
@@ -409,6 +417,105 @@ func (c *AnalysisController) UnlinkMedia(ctx *gin.Context) {
 
 	claims, _ := middlewares.GetTokenClaims(ctx)
 	result := c.waterBodyResearchService.UnlinkMedia(ctx.Request.Context(), waterBodyResearchID, mediaID, claims)
+	if !result.Success {
+		ctx.JSON(c.statusFor(result.ErrorMessage), wrappers.NewErrorBaseResult[any](*result.ErrorMessage))
+		return
+	}
+
+	ctx.JSON(http.StatusOK, result)
+}
+
+// PUT /api/v1/water-body-researches/:id/article
+
+// SetInformationArticle godoc
+// @Summary 	Add an information article to a sampling site (Admin)
+// @Description Updates the informative text attached to a WaterBodyResearch junction record.
+// @Tags 		ReviewPublishing
+// @Accept 		json
+// @Produce 	json
+// @Security 	BearerAuth
+// @Param 		id path string true "WaterBodyResearch ID"
+// @Param 		article body dtos.SetInformationArticleRequest true "Information article payload"
+// @Success 	200 {object} wrappers.BaseResult[dtos.WaterBodyResearchResponse]
+// @Failure 	403 {object} wrappers.BaseResult[any]
+// @Failure 	404 {object} wrappers.BaseResult[any]
+// @Failure 	500 {object} wrappers.BaseResult[any]
+// @Router 		/water-body-researches/{id}/article [put]
+func (c *AnalysisController) SetInformationArticle(ctx *gin.Context) {
+	waterBodyResearchID, err := uuid.Parse(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, wrappers.NewErrorBaseResult[any]("malformed sampling site ID"))
+		return
+	}
+
+	var request dtos.SetInformationArticleRequest
+	if err := ctx.ShouldBindJSON(&request); err != nil {
+		ctx.JSON(http.StatusBadRequest, wrappers.NewErrorBaseResult[any]("invalid information article payload"))
+		return
+	}
+
+	result := c.waterBodyResearchService.SetInformationArticle(ctx.Request.Context(), waterBodyResearchID, request)
+	if !result.Success {
+		ctx.JSON(c.statusFor(result.ErrorMessage), wrappers.NewErrorBaseResult[any](*result.ErrorMessage))
+		return
+	}
+
+	ctx.JSON(http.StatusOK, result)
+}
+
+// PUT /api/v1/water-body-researches/:id/publish
+
+// Publish godoc
+// @Summary 	Publish a Water Body Research (Admin)
+// @Description Flags a sampling site as published, making its attached analyses visible on the public portal. Requires at least ONE attached Flow or Turbidity analysis (400 otherwise).
+// @Tags 		ReviewPublishing
+// @Produce 	json
+// @Security 	BearerAuth
+// @Param 		id path string true "WaterBodyResearch ID"
+// @Success 	200 {object} wrappers.BaseResult[dtos.WaterBodyResearchResponse]
+// @Failure 	400 {object} wrappers.BaseResult[any]
+// @Failure 	403 {object} wrappers.BaseResult[any]
+// @Failure 	404 {object} wrappers.BaseResult[any]
+// @Failure 	500 {object} wrappers.BaseResult[any]
+// @Router 		/water-body-researches/{id}/publish [put]
+func (c *AnalysisController) Publish(ctx *gin.Context) {
+	waterBodyResearchID, err := uuid.Parse(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, wrappers.NewErrorBaseResult[any]("malformed sampling site ID"))
+		return
+	}
+
+	result := c.waterBodyResearchService.Publish(ctx.Request.Context(), waterBodyResearchID)
+	if !result.Success {
+		ctx.JSON(c.statusFor(result.ErrorMessage), wrappers.NewErrorBaseResult[any](*result.ErrorMessage))
+		return
+	}
+
+	ctx.JSON(http.StatusOK, result)
+}
+
+// PUT /api/v1/water-body-researches/:id/unpublish
+
+// Unpublish godoc
+// @Summary 	Unpublish a Water Body Research (Admin)
+// @Description Flags a previously published sampling site as unpublished, removing its attached analyses from the public portal.
+// @Tags 		ReviewPublishing
+// @Produce 	json
+// @Security 	BearerAuth
+// @Param 		id path string true "WaterBodyResearch ID"
+// @Success 	200 {object} wrappers.BaseResult[dtos.WaterBodyResearchResponse]
+// @Failure 	403 {object} wrappers.BaseResult[any]
+// @Failure 	404 {object} wrappers.BaseResult[any]
+// @Failure 	500 {object} wrappers.BaseResult[any]
+// @Router 		/water-body-researches/{id}/unpublish [put]
+func (c *AnalysisController) Unpublish(ctx *gin.Context) {
+	waterBodyResearchID, err := uuid.Parse(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, wrappers.NewErrorBaseResult[any]("malformed sampling site ID"))
+		return
+	}
+
+	result := c.waterBodyResearchService.Unpublish(ctx.Request.Context(), waterBodyResearchID)
 	if !result.Success {
 		ctx.JSON(c.statusFor(result.ErrorMessage), wrappers.NewErrorBaseResult[any](*result.ErrorMessage))
 		return

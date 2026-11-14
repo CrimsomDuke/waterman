@@ -81,7 +81,71 @@ type ResearchMediaListResponse struct {
 // FieldResearchResponse: the ID is the one Technicians use to register
 // analyses and media against.
 type WaterBodyResearchSummary struct {
-	ID          uuid.UUID `json:"id"`
-	WaterBodyID uuid.UUID `json:"water_body_id"`
-	IsPublished bool      `json:"is_published"`
+	ID                 uuid.UUID `json:"id"`
+	WaterBodyID        uuid.UUID `json:"water_body_id"`
+	InformationArticle string    `json:"information_article"`
+	IsPublished        bool      `json:"is_published"`
+}
+
+// ---------- Review & Publishing (BDD §7) ----------
+
+// SetInformationArticleRequest updates the informative text attached to a
+// WaterBodyResearch junction (Admin).
+type SetInformationArticleRequest struct {
+	InformationArticle string `json:"information_article"`
+}
+
+// WaterBodyResearchResponse exposes a junction record after a review/publish
+// operation (Admin).
+type WaterBodyResearchResponse struct {
+	ID                 uuid.UUID `json:"id"`
+	WaterBodyID        uuid.UUID `json:"water_body_id"`
+	FieldResearchID    uuid.UUID `json:"field_research_id"`
+	InformationArticle string    `json:"information_article"`
+	IsPublished        bool      `json:"is_published"`
+}
+
+// ---------- Public Portal (BDD §8) ----------
+
+// PublicWaterBodySummary is the landing list item: a water body with at least
+// one published WaterBodyResearch, its textual quality status (derived from
+// the most recent published NTU value) and its main gallery media.
+type PublicWaterBodySummary struct {
+	ID                     uuid.UUID                    `json:"id"`
+	CommunityID            uuid.UUID                    `json:"community_id"`
+	Name                   string                       `json:"name"`
+	Type                   string                       `json:"type"`
+	Long                   float64                      `json:"long"`
+	Lat                    float64                      `json:"lat"`
+	Width                  *float64                     `json:"width"`
+	Height                 *float64                     `json:"height"`
+	QualityStatus          string                       `json:"quality_status"`
+	LatestNTU              *float64                     `json:"latest_ntu"`
+	LatestSampleDate       *time.Time                   `json:"latest_sample_date"`
+	PublishedResearchCount int                          `json:"published_research_count"`
+	Media                  []WaterBodyMediaItemResponse `json:"media"`
+}
+
+// PublicPublishedResearch is one published sampling trip's contribution to
+// the public view: its informative article and its full analysis history.
+type PublicPublishedResearch struct {
+	ID                 uuid.UUID                   `json:"id"`
+	InformationArticle string                      `json:"information_article"`
+	FlowAnalyses       []FlowAnalysisResponse      `json:"flow_analyses"`
+	TurbidityAnalyses  []TurbidityAnalysisResponse `json:"turbidity_analyses"`
+}
+
+// PublicWaterBodyDetails is the read-only public view of a water body.
+type PublicWaterBodyDetails struct {
+	ID                  uuid.UUID                    `json:"id"`
+	CommunityID         uuid.UUID                    `json:"community_id"`
+	Name                string                       `json:"name"`
+	Type                string                       `json:"type"`
+	Long                float64                      `json:"long"`
+	Lat                 float64                      `json:"lat"`
+	Width               *float64                     `json:"width"`
+	Height              *float64                     `json:"height"`
+	PublishedResearches []PublicPublishedResearch    `json:"published_researches"`
+	Media               []WaterBodyMediaItemResponse `json:"media"`
+	SamplingMedia       []WaterBodyMediaItemResponse `json:"sampling_media"`
 }
