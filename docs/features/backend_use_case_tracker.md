@@ -280,32 +280,32 @@ The backend ecosystem consists of two microservices:
 
 ### 7. Review & Publishing (Admin)
 
-- [ ] **Scenario: Add Information Article**
+- [x] **Scenario: Add Information Article** (done 2026-11-08; PUT /water-body-researches/:id/article, Admin-only (technicians 403); response returns the junction with its article and publish state)
   - **Given** an authenticated Admin
   - **When** they submit an informative text article for a specific WaterBodyResearch
   - **Then** the system updates the InformationArticle field on the junction record.
 
-- [ ] **Scenario: Publish Water Body Research**
+- [x] **Scenario: Publish Water Body Research** (done 2026-11-08; PUT /water-body-researches/:id/publish; verified live: junction WITHOUT analyses -> 400 "has no attached analyses and cannot be published", junction WITH analyses -> is_published=true)
   - **Given** an authenticated Admin
   - **When** they flag a WaterBodyResearch as published
   - **Then** the system verifies the WaterBodyResearch has at least ONE attached Flow or Turbidity analysis (rejecting with a 400 Bad Request otherwise)
   - **And** sets IsPublished to true, making its attached analyses visible on the public portal.
 
-- [ ] **Scenario: Unpublish Water Body Research**
+- [x] **Scenario: Unpublish Water Body Research** (done 2026-11-08; PUT /water-body-researches/:id/unpublish; verified live: public list drops the water body and its details return 404)
   - **Given** an authenticated Admin
   - **When** they flag a previously published WaterBodyResearch as unpublished
   - **Then** the system sets IsPublished to false, removing its attached analyses from the public portal.
 
 ### 8. Public Portal (Read-Only)
 
-- [ ] **Scenario: List Public Water Bodies**
+- [x] **Scenario: List Public Water Bodies** (done 2026-11-08; GET /api/v1/public/water-bodies, unauthenticated; simple non-paginated list ordered by name; each item carries quality_status/latest_ntu/latest_sample_date from the most recent PUBLISHED turbidity (DISTINCT ON query), the published-research count and the main gallery media with MGS URLs)
   - **Given** an unauthenticated public user
   - **When** they request the public landing page data
   - **Then** the system returns a list of Water Bodies that have at least one published WaterBodyResearch
   - **And** dynamically calculates and includes the textual Quality Status (e.g., "Agua muy clara") based on the most recent published NTU value.
   - **And** includes the associated MediaFile IDs for the Water Body's main gallery.
 
-- [ ] **Scenario: View Public Water Body Details**
+- [x] **Scenario: View Public Water Body Details** (done 2026-11-08; GET /api/v1/public/water-bodies/:id, unauthenticated; returns information article + date-sorted history of published Flow and Turbidity analyses per junction, main gallery and sampling media (from PUBLISHED trips only); 404 for unknown or unpublished water bodies)
   - **Given** an unauthenticated public user
   - **When** they request details for a specific Water Body ID
   - **Then** the system returns the Water Body details, the information article, and a history of all published Flow and Turbidity analyses.
