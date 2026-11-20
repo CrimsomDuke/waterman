@@ -16,5 +16,17 @@ export default defineConfig({
 			// See https://svelte.dev/docs/kit/adapters for more information about adapters.
 			adapter: adapter()
 		})
-	]
+	],
+
+	server: {
+		proxy: {
+			// Dev-time same-origin proxy: neither backend service configures CORS,
+			// so the browser talks to this origin and Vite forwards to the BLS
+			// (which also proxies uploads to the MGS).
+			'/api/v1': {
+				target: 'http://localhost:5000',
+				changeOrigin: true
+			}
+		}
+	}
 });

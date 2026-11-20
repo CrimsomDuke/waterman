@@ -1,4 +1,6 @@
 <script lang="ts">
+	import 'bootstrap/dist/css/bootstrap.min.css';
+	import '#lib/assets/waterman.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
 
@@ -7,6 +9,7 @@
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
+	<title>Waterman BOLIVIA</title>
 </svelte:head>
 
 {@render children()}

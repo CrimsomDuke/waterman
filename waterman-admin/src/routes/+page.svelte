@@ -1,2 +1,10 @@
-<h1>Welcome to SvelteKit</h1>
-<p>Visit <a href="https://svelte.dev/docs/kit">svelte.dev/docs/kit</a> to read the documentation</p>
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { session } from '#lib/services/session.svelte';
+	import { homePathForRole } from '#lib/services/auth.svelte';
+
+	// Entry point: route each visitor to their role's home (or the login page).
+	$effect(() => {
+		void goto(session.isAuthenticated ? homePathForRole(session.role) : '/auth/login');
+	});
+</script>
