@@ -36,6 +36,15 @@ func (r *flowAnalysisRepository) GetByID(id uuid.UUID) (*researchs.FlowAnalysis,
 	return &analysis, nil
 }
 
+func (r *flowAnalysisRepository) GetByWaterBodyResearch(waterBodyResearchID uuid.UUID) ([]*researchs.FlowAnalysis, error) {
+	var analyses []*researchs.FlowAnalysis
+	err := r.db.
+		Where("water_body_research_id = ?", waterBodyResearchID).
+		Order("date").
+		Find(&analyses).Error
+	return analyses, err
+}
+
 func (r *flowAnalysisRepository) Update(analysis *researchs.FlowAnalysis) error {
 	// Explicit columns: the calculated fields are recomputed by the
 	// Application layer before persisting.

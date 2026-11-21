@@ -9,6 +9,7 @@ import (
 type IFlowAnalysisRepository interface {
 	Create(analysis *researchs.FlowAnalysis) error
 	GetByID(id uuid.UUID) (*researchs.FlowAnalysis, error)
+	GetByWaterBodyResearch(waterBodyResearchID uuid.UUID) ([]*researchs.FlowAnalysis, error)
 	Update(analysis *researchs.FlowAnalysis) error
 	Delete(id uuid.UUID) (bool, error)
 }

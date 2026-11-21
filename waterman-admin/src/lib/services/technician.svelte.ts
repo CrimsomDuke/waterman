@@ -1,11 +1,7 @@
 import type {
-	CreateFlowAnalysisRequest,
-	CreateTurbidityAnalysisRequest,
 	FlowAnalysisResponse,
 	ResearchMediaListResponse,
-	TurbidityAnalysisResponse,
-	UpdateFlowAnalysisRequest,
-	UpdateTurbidityAnalysisRequest
+	TurbidityAnalysisResponse
 } from '#lib/dtos/analyses';
 import type { FieldResearchResponse } from '#lib/dtos/fieldresearch';
 import { analysesRepository } from '#lib/repositories/analyses';
@@ -14,16 +10,8 @@ import { waterBodiesRepository } from '#lib/repositories/waterbodies';
 import { getErrorMessage } from '#lib/utils/wrappers/base_result';
 import { mediaService } from '#lib/services/media.svelte';
 
-/**
- * Technician-side state for field sampling (/technician).
- *
- * The BLS scopes `GET /field-researches` to the logged-in technician
- * (JWT `researcher_id` claim), so no filter is needed here.
- *
- * Backend note: there is no endpoint to LIST analyses of a sampling site,
- * so records created in this session are tracked locally and can be
- * edited/deleted by ID; they disappear on reload.
- */
+// The BLS scopes GET /field-researches to the logged-in technician
+// (JWT researcher_id claim), so the trip list needs no filter.
 class TechnicianStore {
 	trips = $state<FieldResearchResponse[]>([]);
 	waterBodies = $state<Map<string, string>>(new Map());
@@ -31,11 +19,10 @@ class TechnicianStore {
 	loading = $state(false);
 	error = $state<string | null>(null);
 
-	// Session-scoped sampling records, per water body research.
-	flowEntries = $state<FlowAnalysisResponse[]>([]);
-	turbidityEntries = $state<TurbidityAnalysisResponse[]>([]);
+	flowByResearch = $state<Record<string, FlowAnalysisResponse[]>>({});
+	turbidityByResearch = $state<Record<string, TurbidityAnalysisResponse[]>>({});
+	samplesLoading = $state<Record<string, boolean>>({});
 
-	// Evidence gallery state.
 	evidence = $state<ResearchMediaListResponse | null>(null);
 	evidenceLoading = $state(false);
 	evidenceUploading = $state(false);
@@ -60,7 +47,7 @@ class TechnicianStore {
 			const waterBodies = (await waterBodiesRepository.list({ pageNumber: 1, pageSize: 500 })).Data;
 			this.waterBodies = new Map(waterBodies.map((waterBody) => [waterBody.id, waterBody.name]));
 		} catch {
-			// Names stay as short IDs when the directory cannot be loaded.
+			// Names fall back to short IDs when the directory cannot be loaded.
 		}
 	}
 
@@ -69,71 +56,95 @@ class TechnicianStore {
 	}
 
 	flowFor(waterBodyResearchId: string): FlowAnalysisResponse[] {
-		return this.flowEntries.filter((entry) => entry.water_body_research_id === waterBodyResearchId);
+		return this.flowByResearch[waterBodyResearchId] ?? [];
 	}
 
 	turbidityFor(waterBodyResearchId: string): TurbidityAnalysisResponse[] {
-		return this.turbidityEntries.filter((entry) => entry.water_body_research_id === waterBodyResearchId);
+		return this.turbidityByResearch[waterBodyResearchId] ?? [];
 	}
 
-	// --- Flow analyses ---
+	samplesLoadingFor(waterBodyResearchId: string): boolean {
+		return this.samplesLoading[waterBodyResearchId] ?? false;
+	}
 
-	async registerFlow(waterBodyResearchId: string, request: CreateFlowAnalysisRequest): Promise<string | null> {
+	async loadSamples(waterBodyResearchId: string): Promise<void> {
+		this.samplesLoading = { ...this.samplesLoading, [waterBodyResearchId]: true };
 		try {
-			const created = await analysesRepository.registerFlow(waterBodyResearchId, request);
-			this.flowEntries = [...this.flowEntries, created];
+			const [flow, turbidity] = await Promise.all([
+				analysesRepository.listFlow(waterBodyResearchId),
+				analysesRepository.listTurbidity(waterBodyResearchId)
+			]);
+			this.flowByResearch = { ...this.flowByResearch, [waterBodyResearchId]: flow };
+			this.turbidityByResearch = { ...this.turbidityByResearch, [waterBodyResearchId]: turbidity };
+		} catch (err) {
+			this.error = getErrorMessage(err);
+		} finally {
+			this.samplesLoading = { ...this.samplesLoading, [waterBodyResearchId]: false };
+		}
+	}
+
+	async #refreshSamples(waterBodyResearchId: string): Promise<void> {
+		await this.loadSamples(waterBodyResearchId);
+	}
+
+	// --- Flow ---
+
+	async registerFlow(waterBodyResearchId: string, request: Parameters<typeof analysesRepository.registerFlow>[1]): Promise<string | null> {
+		try {
+			await analysesRepository.registerFlow(waterBodyResearchId, request);
+			await this.#refreshSamples(waterBodyResearchId);
 			return null;
 		} catch (err) {
 			return getErrorMessage(err);
 		}
 	}
 
-	async updateFlow(analysisId: string, request: UpdateFlowAnalysisRequest): Promise<string | null> {
+	async updateFlow(waterBodyResearchId: string, analysisId: string, request: Parameters<typeof analysesRepository.updateFlow>[1]): Promise<string | null> {
 		try {
-			const updated = await analysesRepository.updateFlow(analysisId, request);
-			this.flowEntries = this.flowEntries.map((entry) => (entry.id === analysisId ? updated : entry));
+			await analysesRepository.updateFlow(analysisId, request);
+			await this.#refreshSamples(waterBodyResearchId);
 			return null;
 		} catch (err) {
 			return getErrorMessage(err);
 		}
 	}
 
-	async deleteFlow(analysisId: string): Promise<string | null> {
+	async deleteFlow(waterBodyResearchId: string, analysisId: string): Promise<string | null> {
 		try {
 			await analysesRepository.deleteFlow(analysisId);
-			this.flowEntries = this.flowEntries.filter((entry) => entry.id !== analysisId);
+			await this.#refreshSamples(waterBodyResearchId);
 			return null;
 		} catch (err) {
 			return getErrorMessage(err);
 		}
 	}
 
-	// --- Turbidity analyses ---
+	// --- Turbidity ---
 
-	async registerTurbidity(waterBodyResearchId: string, request: CreateTurbidityAnalysisRequest): Promise<string | null> {
+	async registerTurbidity(waterBodyResearchId: string, request: Parameters<typeof analysesRepository.registerTurbidity>[1]): Promise<string | null> {
 		try {
-			const created = await analysesRepository.registerTurbidity(waterBodyResearchId, request);
-			this.turbidityEntries = [...this.turbidityEntries, created];
+			await analysesRepository.registerTurbidity(waterBodyResearchId, request);
+			await this.#refreshSamples(waterBodyResearchId);
 			return null;
 		} catch (err) {
 			return getErrorMessage(err);
 		}
 	}
 
-	async updateTurbidity(analysisId: string, request: UpdateTurbidityAnalysisRequest): Promise<string | null> {
+	async updateTurbidity(waterBodyResearchId: string, analysisId: string, request: Parameters<typeof analysesRepository.updateTurbidity>[1]): Promise<string | null> {
 		try {
-			const updated = await analysesRepository.updateTurbidity(analysisId, request);
-			this.turbidityEntries = this.turbidityEntries.map((entry) => (entry.id === analysisId ? updated : entry));
+			await analysesRepository.updateTurbidity(analysisId, request);
+			await this.#refreshSamples(waterBodyResearchId);
 			return null;
 		} catch (err) {
 			return getErrorMessage(err);
 		}
 	}
 
-	async deleteTurbidity(analysisId: string): Promise<string | null> {
+	async deleteTurbidity(waterBodyResearchId: string, analysisId: string): Promise<string | null> {
 		try {
 			await analysesRepository.deleteTurbidity(analysisId);
-			this.turbidityEntries = this.turbidityEntries.filter((entry) => entry.id !== analysisId);
+			await this.#refreshSamples(waterBodyResearchId);
 			return null;
 		} catch (err) {
 			return getErrorMessage(err);
@@ -160,7 +171,6 @@ class TechnicianStore {
 		this.evidenceError = null;
 	}
 
-	/** Uploads field evidence and attaches it to the sampling site. */
 	async uploadEvidence(waterBodyResearchId: string, files: File[]): Promise<void> {
 		if (files.length === 0) return;
 		this.evidenceUploading = true;

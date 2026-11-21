@@ -1,12 +1,16 @@
+import type {
+	FlowAnalysisResponse,
+	TurbidityAnalysisResponse
+} from '#lib/dtos/analyses';
 import type { FieldResearchResponse, WaterBodyResearchSummary } from '#lib/dtos/fieldresearch';
 import type { UserResponse } from '#lib/dtos/users';
 import type { WaterBodyResponse } from '#lib/dtos/waterbodies';
 import { analysesRepository } from '#lib/repositories/analyses';
 import { fieldResearchRepository, type FieldResearchListQuery } from '#lib/repositories/fieldresearch';
-import { locationsRepository } from '#lib/repositories/locations';
 import { usersRepository } from '#lib/repositories/users';
 import { waterBodiesRepository } from '#lib/repositories/waterbodies';
 import { getErrorMessage } from '#lib/utils/wrappers/base_result';
+import { locationsStore } from '#lib/services/locations.svelte';
 
 const LIST_PAGE = { pageNumber: 1, pageSize: 500 };
 
@@ -25,11 +29,16 @@ class ScheduleStore {
 	waterBodyFilter = $state<string>('');
 	departamentoFilter = $state<string>('');
 
-	/** communityId -> departamentoId, built once for the Departamento filter. */
-	#communityDepartamentos: Map<string, string> | null = null;
+	pageNumber = $state(1);
+	pageSize = $state(10);
+	totalCount = $state(0);
 
 	loading = $state(false);
 	error = $state<string | null>(null);
+
+	get pageCount(): number {
+		return Math.max(1, Math.ceil(this.totalCount / this.pageSize));
+	}
 
 	async load(): Promise<void> {
 		this.loading = true;
@@ -38,18 +47,24 @@ class ScheduleStore {
 			const query: FieldResearchListQuery = {
 				technicianId: this.technicianFilter || undefined,
 				waterBodyId: this.waterBodyFilter || undefined,
-				...LIST_PAGE
+				pageNumber: this.pageNumber,
+				pageSize: this.pageSize
 			};
-			let trips = (await fieldResearchRepository.list(query)).Data;
+			const result = await fieldResearchRepository.list(query);
+			let trips = result.Data;
+			this.totalCount = result.TotalCount;
 
-			// Departamento filter: trips carry water body IDs only, so we
-			// keep trips whose water bodies map into that departamento.
+			// El filtro por departamento es client-side (la salida no lleva geo);
+			// sin paginación real en ese caso, se trae una página grande.
 			if (this.departamentoFilter) {
-				const index = await this.#resolveCommunityDepartamentos();
+				await locationsStore.ensureIndex();
 				trips = trips.filter((trip) =>
 					trip.water_body_ids.some((waterBodyId) => {
 						const waterBody = this.waterBodies.find((wb) => wb.id === waterBodyId);
-						return waterBody !== undefined && index.get(waterBody.community_id) === this.departamentoFilter;
+						return (
+							waterBody !== undefined &&
+							locationsStore.departmentOfCommunity(waterBody.community_id) === this.departamentoFilter
+						);
 					})
 				);
 			}
@@ -63,23 +78,10 @@ class ScheduleStore {
 		}
 	}
 
-	/** Walks Departamentos -> Municipios -> Communities once, caching the map. */
-	async #resolveCommunityDepartamentos(): Promise<Map<string, string>> {
-		if (this.#communityDepartamentos) return this.#communityDepartamentos;
-
-		const map = new Map<string, string>();
-		const departamentos = (await locationsRepository.listDepartamentos(LIST_PAGE)).Data;
-		for (const departamento of departamentos) {
-			const municipios = (await locationsRepository.listMunicipios(departamento.id, LIST_PAGE)).Data;
-			for (const municipio of municipios) {
-				const communities = (await locationsRepository.listCommunities(municipio.id, LIST_PAGE)).Data;
-				for (const community of communities) {
-					map.set(community.id, departamento.id);
-				}
-			}
-		}
-		this.#communityDepartamentos = map;
-		return map;
+	async goToPage(page: number): Promise<void> {
+		if (page < 1 || page > this.pageCount || page === this.pageNumber) return;
+		this.pageNumber = page;
+		await this.load();
 	}
 
 	/** Loads the assignment sources: technicians + water bodies. */
@@ -154,7 +156,30 @@ class ScheduleStore {
 		}
 	}
 
-	// --- Review: article + publish (Admin-only endpoints) ---
+	// --- Review: samples + article + publish ---
+
+	reviewFlow = $state<FlowAnalysisResponse[]>([]);
+	reviewTurbidity = $state<TurbidityAnalysisResponse[]>([]);
+	reviewLoading = $state(false);
+
+	/** Loads the technician's recorded samples for the Review modal. */
+	async loadReviewSamples(research: WaterBodyResearchSummary): Promise<void> {
+		this.reviewLoading = true;
+		try {
+			const [flow, turbidity] = await Promise.all([
+				analysesRepository.listFlow(research.id),
+				analysesRepository.listTurbidity(research.id)
+			]);
+			this.reviewFlow = flow;
+			this.reviewTurbidity = turbidity;
+		} catch (err) {
+			this.error = getErrorMessage(err);
+			this.reviewFlow = [];
+			this.reviewTurbidity = [];
+		} finally {
+			this.reviewLoading = false;
+		}
+	}
 
 	/** Saves the informative article of a WaterBodyResearch. */
 	async saveArticle(research: WaterBodyResearchSummary, article: string): Promise<string | null> {

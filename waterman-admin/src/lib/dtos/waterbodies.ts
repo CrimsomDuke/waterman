@@ -3,6 +3,17 @@ export type WaterBodyType = 'RIVER' | 'STREAM' | 'LAKE' | 'WETLAND';
 
 export const WATER_BODY_TYPES: WaterBodyType[] = ['RIVER', 'STREAM', 'LAKE', 'WETLAND'];
 
+export const WATER_BODY_TYPE_LABELS: Record<WaterBodyType, string> = {
+	RIVER: 'Río',
+	STREAM: 'Arroyo',
+	LAKE: 'Lago',
+	WETLAND: 'Humedal'
+};
+
+export function waterBodyTypeLabel(type: string): string {
+	return WATER_BODY_TYPE_LABELS[type as WaterBodyType] ?? type;
+}
+
 /** Mirrors `CreateWaterBodyRequest`. */
 export interface CreateWaterBodyRequest {
 	community_id: string;

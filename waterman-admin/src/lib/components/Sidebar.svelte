@@ -14,8 +14,8 @@
 <aside class="wm-sidebar">
 	<div class="wm-brand">Waterman BOLIVIA</div>
 	<div class="wm-user">
-		{session.username || 'unknown'}
-		({(session.role ?? 'guest').toLowerCase()})
+		{session.username || 'desconocido'}
+		({session.role === 'ADMINISTRATOR' ? 'administrador' : session.role === 'TECHNICIAN' ? 'técnico' : 'invitado'})
 	</div>
 
 	<nav class="nav flex-column gap-1">
@@ -28,7 +28,7 @@
 
 	<div class="mt-auto px-2">
 		<button class="btn btn-outline-light btn-sm w-100" onclick={() => void logout()}>
-			Log out
+			Cerrar sesión
 		</button>
 	</div>
 </aside>

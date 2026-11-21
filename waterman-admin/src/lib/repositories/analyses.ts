@@ -22,6 +22,10 @@ export const analysesRepository = {
 		return api.post<FlowAnalysisResponse>(`/water-body-researches/${waterBodyResearchId}/flow-analyses`, request);
 	},
 
+	listFlow(waterBodyResearchId: string): Promise<FlowAnalysisResponse[]> {
+		return api.get<FlowAnalysisResponse[]>(`/water-body-researches/${waterBodyResearchId}/flow-analyses`);
+	},
+
 	updateFlow(analysisId: string, request: UpdateFlowAnalysisRequest): Promise<FlowAnalysisResponse> {
 		return api.put<FlowAnalysisResponse>(`/analyses/flow/${analysisId}`, request);
 	},
@@ -32,6 +36,10 @@ export const analysesRepository = {
 
 	registerTurbidity(waterBodyResearchId: string, request: CreateTurbidityAnalysisRequest): Promise<TurbidityAnalysisResponse> {
 		return api.post<TurbidityAnalysisResponse>(`/water-body-researches/${waterBodyResearchId}/turbidity-analyses`, request);
+	},
+
+	listTurbidity(waterBodyResearchId: string): Promise<TurbidityAnalysisResponse[]> {
+		return api.get<TurbidityAnalysisResponse[]>(`/water-body-researches/${waterBodyResearchId}/turbidity-analyses`);
 	},
 
 	updateTurbidity(analysisId: string, request: UpdateTurbidityAnalysisRequest): Promise<TurbidityAnalysisResponse> {

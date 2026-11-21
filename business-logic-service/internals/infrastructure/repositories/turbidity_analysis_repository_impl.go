@@ -36,6 +36,15 @@ func (r *turbidityAnalysisRepository) GetByID(id uuid.UUID) (*researchs.Turbidit
 	return &analysis, nil
 }
 
+func (r *turbidityAnalysisRepository) GetByWaterBodyResearch(waterBodyResearchID uuid.UUID) ([]*researchs.TurbidityAnalysis, error) {
+	var analyses []*researchs.TurbidityAnalysis
+	err := r.db.
+		Where("water_body_research_id = ?", waterBodyResearchID).
+		Order("date").
+		Find(&analyses).Error
+	return analyses, err
+}
+
 func (r *turbidityAnalysisRepository) Update(analysis *researchs.TurbidityAnalysis) error {
 	// Explicit columns to prevent overwriting computed/identity fields.
 	return r.db.Model(analysis).

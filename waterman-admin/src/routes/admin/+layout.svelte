@@ -14,11 +14,11 @@
 	});
 
 	const items = [
-		{ label: 'Users', href: '/admin/users' },
-		{ label: 'Locations', href: '/admin/locations' },
-		{ label: 'Water Bodies', href: '/admin/waterbodies' },
-		{ label: 'Schedule', href: '/admin/schedule' },
-		{ label: 'Reports', href: '/admin/reports' }
+		{ label: 'Usuarios', href: '/admin/users' },
+		{ label: 'Ubicaciones', href: '/admin/locations' },
+		{ label: 'Cuerpos de Agua', href: '/admin/waterbodies' },
+		{ label: 'Salidas de Campo', href: '/admin/schedule' },
+		{ label: 'Reportes', href: '/admin/reports' }
 	];
 
 	let { children }: LayoutProps = $props();

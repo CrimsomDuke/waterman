@@ -14,7 +14,7 @@
 		void store.loadTrips();
 	});
 
-	// --- Sampling modal (flow | turbidity), also used for editing ---
+	// --- Modal de muestreo (caudal | turbiedad), también para editar ---
 	let modalMode = $state<'flow' | 'turbidity' | null>(null);
 	let modalResearchId = $state<string | null>(null);
 	let editingFlow = $state<FlowAnalysisResponse | null>(null);
@@ -22,14 +22,12 @@
 	let busy = $state(false);
 	let formError = $state<string | null>(null);
 
-	// Flow inputs
 	let width = $state('');
 	let height = $state('');
 	let speed = $state('');
-	// Turbidity inputs
 	let ntu = $state('');
 
-	// Live previews mirror the backend formulas before submission.
+	// Vista previa en vivo: refleja las fórmulas del backend antes de guardar.
 	const section = $derived.by(() => {
 		const w = Number(width);
 		const h = Number(height);
@@ -88,9 +86,9 @@
 			const h = Number(height);
 			const v = Number(speed);
 			if (!(w > 0) || !(h > 0) || !(v > 0)) {
-				error = 'Width, height and water speed must be positive numbers.';
+				error = 'El ancho, la altura y la velocidad del agua deben ser números positivos.';
 			} else if (editingFlow) {
-				error = await store.updateFlow(editingFlow.id, {
+				error = await store.updateFlow(modalResearchId, editingFlow.id, {
 					recorded_water_speed: v,
 					width_sample_site: w,
 					height_sample_site: h
@@ -105,9 +103,9 @@
 		} else if (modalMode === 'turbidity') {
 			const value = Number(ntu);
 			if (!(value >= 0) || ntu.trim() === '') {
-				error = 'Enter a valid NTU value.';
+				error = 'Ingresa un valor NTU válido.';
 			} else if (editingTurbidity) {
-				error = await store.updateTurbidity(editingTurbidity.id, { ntu: value });
+				error = await store.updateTurbidity(modalResearchId, editingTurbidity.id, { ntu: value });
 			} else {
 				error = await store.registerTurbidity(modalResearchId, { ntu: value });
 			}
@@ -121,7 +119,7 @@
 		closeModal();
 	}
 
-	// --- Evidence gallery ---
+	// --- Galería de evidencia ---
 	let evidenceFor = $state<string | null>(null);
 
 	function openEvidence(researchId: string): void {
@@ -148,38 +146,35 @@
 	}
 
 	async function deleteFlowEntry(entry: FlowAnalysisResponse): Promise<void> {
-		await store.deleteFlow(entry.id);
+		if (!modalResearchId) return;
+		await store.deleteFlow(modalResearchId, entry.id);
 	}
 
 	async function deleteTurbidityEntry(entry: TurbidityAnalysisResponse): Promise<void> {
-		await store.deleteTurbidity(entry.id);
+		if (!modalResearchId) return;
+		await store.deleteTurbidity(modalResearchId, entry.id);
 	}
 </script>
 
 <div class="p-4">
 	{#if !trip}
 		{#if store.loading}
-			<p class="text-waterman-muted">Loading trip…</p>
+			<p class="text-waterman-muted">Cargando salida…</p>
 		{:else}
-			<div class="alert alert-warning">Trip not found. <a href="/technician">Back to my trips</a></div>
+			<div class="alert alert-warning">Salida no encontrada. <a href="/technician">Volver a mis salidas</a></div>
 		{/if}
 	{:else}
-		<a class="btn btn-sm btn-outline-secondary mb-3" href="/technician">← My trips</a>
+		<a class="btn btn-sm btn-outline-secondary mb-3" href="/technician">← Mis salidas</a>
 		<h1 class="h3 mb-1">{trip.name}</h1>
 		<p class="text-waterman-muted">
-			{new Date(trip.start_date).toLocaleDateString()}
-			{trip.end_date ? `→ ${new Date(trip.end_date).toLocaleDateString()}` : ''}
-			— {trip.description || 'No description'}
+			{new Date(trip.start_date).toLocaleDateString('es-BO')}
+			{trip.end_date ? `→ ${new Date(trip.end_date).toLocaleDateString('es-BO')}` : ''}
+			— {trip.description || 'Sin descripción'}
 		</p>
 
 		{#if store.error}
 			<div class="alert alert-danger" role="alert">{store.error}</div>
 		{/if}
-
-		<div class="alert alert-warning small">
-			Records created in this session can be edited or deleted below. The backend keeps the
-			authoritative history; the list refreshes from the server after publication.
-		</div>
 
 		<div class="row g-3">
 			{#each trip.water_body_researches as research (research.id)}
@@ -189,13 +184,15 @@
 							<div class="d-flex justify-content-between align-items-start mb-3">
 								<h2 class="h5 mb-0">{store.waterBodyName(research.water_body_id)}</h2>
 								<span class="badge {research.is_published ? 'text-bg-success' : 'text-bg-light border'}">
-									{research.is_published ? 'Published' : 'Draft'}
+									{research.is_published ? 'Publicado' : 'Borrador'}
 								</span>
 							</div>
 
-							<h6 class="small text-uppercase text-waterman-muted">Flow measurements (m³/s)</h6>
-							{#if store.flowFor(research.id).length === 0}
-								<p class="text-waterman-muted small">None recorded in this session.</p>
+							<h6 class="small text-uppercase text-waterman-muted">Mediciones de caudal (m³/s)</h6>
+							{#if store.samplesLoadingFor(research.id)}
+								<p class="text-waterman-muted small">Cargando mediciones…</p>
+							{:else if store.flowFor(research.id).length === 0}
+								<p class="text-waterman-muted small">Sin registros de caudal.</p>
 							{:else}
 								<ul class="list-group list-group-flush mb-3">
 									{#each store.flowFor(research.id) as entry (entry.id)}
@@ -207,17 +204,17 @@
 												</span>
 											</span>
 											<span class="btn-group btn-group-sm">
-												<button class="btn btn-outline-primary" onclick={() => openFlow(research.id, entry)}>Edit</button>
-												<button class="btn btn-outline-danger" onclick={() => void deleteFlowEntry(entry)}>Delete</button>
+												<button class="btn btn-outline-primary" onclick={() => openFlow(research.id, entry)}>Editar</button>
+												<button class="btn btn-outline-danger" onclick={() => void deleteFlowEntry(entry)}>Eliminar</button>
 											</span>
 										</li>
 									{/each}
 								</ul>
 							{/if}
 
-							<h6 class="small text-uppercase text-waterman-muted">Turbidity (NTU)</h6>
+							<h6 class="small text-uppercase text-waterman-muted">Turbiedad (NTU)</h6>
 							{#if store.turbidityFor(research.id).length === 0}
-								<p class="text-waterman-muted small">None recorded in this session.</p>
+								<p class="text-waterman-muted small">Sin registros de turbiedad.</p>
 							{:else}
 								<ul class="list-group list-group-flush mb-3">
 									{#each store.turbidityFor(research.id) as entry (entry.id)}
@@ -227,8 +224,8 @@
 												<span class="text-waterman-muted">— {entry.quality_status}</span>
 											</span>
 											<span class="btn-group btn-group-sm">
-												<button class="btn btn-outline-primary" onclick={() => openTurbidity(research.id, entry)}>Edit</button>
-												<button class="btn btn-outline-danger" onclick={() => void deleteTurbidityEntry(entry)}>Delete</button>
+												<button class="btn btn-outline-primary" onclick={() => openTurbidity(research.id, entry)}>Editar</button>
+												<button class="btn btn-outline-danger" onclick={() => void deleteTurbidityEntry(entry)}>Eliminar</button>
 											</span>
 										</li>
 									{/each}
@@ -236,10 +233,26 @@
 							{/if}
 						</div>
 						<div class="card-footer bg-transparent d-flex gap-2">
-							<button class="btn btn-sm btn-primary" onclick={() => openFlow(research.id)}>Record Flow</button>
-							<button class="btn btn-sm btn-primary" onclick={() => openTurbidity(research.id)}>Record Turbidity</button>
+							<button
+								class="btn btn-sm btn-primary"
+								onclick={() => {
+									void store.loadSamples(research.id);
+									openFlow(research.id);
+								}}
+							>
+								Registrar Caudal
+							</button>
+							<button
+								class="btn btn-sm btn-primary"
+								onclick={() => {
+									void store.loadSamples(research.id);
+									openTurbidity(research.id);
+								}}
+							>
+								Registrar Turbiedad
+							</button>
 							<button class="btn btn-sm btn-outline-secondary ms-auto" onclick={() => openEvidence(research.id)}>
-								Evidence
+								Evidencia
 							</button>
 						</div>
 					</div>
@@ -257,12 +270,12 @@
 					<div class="modal-header">
 						<h5 class="modal-title">
 							{#if modalMode === 'flow'}
-								{editingFlow ? 'Edit flow measurement' : 'Record flow measurement'}
+								{editingFlow ? 'Editar medición de caudal' : 'Registrar medición de caudal'}
 							{:else}
-								{editingTurbidity ? 'Edit turbidity measurement' : 'Record turbidity measurement'}
+								{editingTurbidity ? 'Editar medición de turbiedad' : 'Registrar medición de turbiedad'}
 							{/if}
 						</h5>
-						<button type="button" class="btn-close" aria-label="Close" onclick={closeModal}></button>
+						<button type="button" class="btn-close" aria-label="Cerrar" onclick={closeModal}></button>
 					</div>
 					<div class="modal-body">
 						{#if formError}
@@ -272,48 +285,48 @@
 						{#if modalMode === 'flow'}
 							<div class="row">
 								<div class="col-4 mb-3">
-									<label class="form-label" for="flow-width">Width (m)</label>
+									<label class="form-label" for="flow-width">Ancho (m)</label>
 									<input id="flow-width" class="form-control" type="number" step="0.01" min="0" bind:value={width} required />
 								</div>
 								<div class="col-4 mb-3">
-									<label class="form-label" for="flow-height">Height (m)</label>
+									<label class="form-label" for="flow-height">Profundidad (m)</label>
 									<input id="flow-height" class="form-control" type="number" step="0.01" min="0" bind:value={height} required />
 								</div>
 								<div class="col-4 mb-3">
-									<label class="form-label" for="flow-speed">Speed (m/s)</label>
+									<label class="form-label" for="flow-speed">Velocidad (m/s)</label>
 									<input id="flow-speed" class="form-control" type="number" step="0.01" min="0" bind:value={speed} required />
 								</div>
 							</div>
 							<div class="alert alert-light border mb-0" role="status">
-								<div class="small text-waterman-muted">Live preview</div>
+								<div class="small text-waterman-muted">Vista previa</div>
 								<div>
-									Area A = <strong>{section === null ? '—' : `${section.toFixed(3)} m²`}</strong>
-									<span class="text-waterman-muted"> (width × height)</span>
+									Área A = <strong>{section === null ? '—' : `${section.toFixed(3)} m²`}</strong>
+									<span class="text-waterman-muted"> (ancho × profundidad)</span>
 								</div>
 								<div>
-									Flow Q = <strong>{flow === null ? '—' : `${flow.toFixed(3)} m³/s`}</strong>
+									Caudal Q = <strong>{flow === null ? '—' : `${flow.toFixed(3)} m³/s`}</strong>
 									<span class="text-waterman-muted"> (A × V)</span>
 								</div>
 							</div>
 						{:else}
 							<div class="mb-3">
-								<label class="form-label" for="turbidity-ntu">NTU value</label>
+								<label class="form-label" for="turbidity-ntu">Valor NTU</label>
 								<input id="turbidity-ntu" class="form-control" type="number" step="0.01" min="0" bind:value={ntu} required />
 							</div>
 							<div class="alert alert-light border mb-0" role="status">
-								<div class="small text-waterman-muted">Live preview</div>
+								<div class="small text-waterman-muted">Vista previa</div>
 								{#if quality}
-									Quality: <strong>{quality}</strong>
+									Calidad del agua: <strong>{quality}</strong>
 								{:else}
-									Quality: <span class="text-waterman-muted">—</span>
+									Calidad del agua: <span class="text-waterman-muted">—</span>
 								{/if}
 							</div>
 						{/if}
 					</div>
 					<div class="modal-footer">
-						<button type="button" class="btn btn-outline-secondary" onclick={closeModal}>Cancel</button>
+						<button type="button" class="btn btn-outline-secondary" onclick={closeModal}>Cancelar</button>
 						<button type="submit" class="btn btn-primary" disabled={busy}>
-							{busy ? 'Saving…' : editingFlow || editingTurbidity ? 'Save changes' : 'Record'}
+							{busy ? 'Guardando…' : editingFlow || editingTurbidity ? 'Guardar cambios' : 'Registrar'}
 						</button>
 					</div>
 				</form>
@@ -328,8 +341,8 @@
 		<div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
 			<div class="modal-content">
 				<div class="modal-header">
-					<h5 class="modal-title">Field evidence</h5>
-					<button type="button" class="btn-close" aria-label="Close" onclick={closeEvidence}></button>
+					<h5 class="modal-title">Evidencia de campo</h5>
+					<button type="button" class="btn-close" aria-label="Cerrar" onclick={closeEvidence}></button>
 				</div>
 				<div class="modal-body">
 					{#if store.evidenceError}
@@ -346,19 +359,19 @@
 					/>
 
 					{#if store.evidenceLoading}
-						<p class="text-waterman-muted">Loading evidence…</p>
+						<p class="text-waterman-muted">Cargando evidencia…</p>
 					{:else if !store.evidence || store.evidence.media.length === 0}
-						<p class="text-waterman-muted mb-0">No evidence attached yet.</p>
+						<p class="text-waterman-muted mb-0">Aún no hay evidencia adjunta.</p>
 					{:else}
 						<div class="row g-2">
 							{#each store.evidence.media as item (item.id)}
 								<div class="col-4 col-md-3">
 									<div class="position-relative border rounded overflow-hidden">
-										<img src={item.url} alt="Evidence {item.id}" class="w-100" style="height: 120px; object-fit: cover;" />
+										<img src={item.url} alt="Evidencia {item.id}" class="w-100" style="height: 120px; object-fit: cover;" />
 										<button
 											type="button"
 											class="btn btn-sm btn-danger position-absolute top-0 end-0 m-1"
-											aria-label="Remove evidence"
+											aria-label="Quitar evidencia"
 											onclick={() => void removeEvidence(item.id)}
 										>
 											×
@@ -370,7 +383,7 @@
 					{/if}
 				</div>
 				<div class="modal-footer">
-					<button type="button" class="btn btn-outline-secondary" onclick={closeEvidence}>Close</button>
+					<button type="button" class="btn btn-outline-secondary" onclick={closeEvidence}>Cerrar</button>
 				</div>
 			</div>
 		</div>

@@ -13,7 +13,7 @@
 		}
 	});
 
-	const items = [{ label: 'My Trips', href: '/technician' }];
+	const items = [{ label: 'Mis Salidas', href: '/technician' }];
 
 	let { children }: LayoutProps = $props();
 </script>

@@ -1,8 +1,17 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import LoadingRows from '#lib/components/LoadingRows.svelte';
 	import MapPicker from '#lib/components/MapPicker.svelte';
-	import { WATER_BODY_TYPES, type WaterBodyResponse, type WaterBodyType } from '#lib/dtos/waterbodies';
+	import Pager from '#lib/components/Pager.svelte';
+	import {
+		WATER_BODY_TYPES,
+		WATER_BODY_TYPE_LABELS,
+		waterBodyTypeLabel,
+		type WaterBodyResponse,
+		type WaterBodyType
+	} from '#lib/dtos/waterbodies';
 	import { locationsStore } from '#lib/services/locations.svelte';
+	import { toast } from '#lib/services/toast.svelte';
 	import { waterBodiesStore } from '#lib/services/waterbodies.svelte';
 
 	const store = waterBodiesStore;
@@ -11,7 +20,16 @@
 	onMount(() => {
 		void store.load();
 		void locations.loadDepartamentos();
+		void locations.ensureIndex();
 	});
+
+	function locationLabel(waterBody: WaterBodyResponse): string {
+		return locations.communityLabel(waterBody.community_id) ?? '…';
+	}
+
+	function search(event: Event): void {
+		void store.search((event.currentTarget as HTMLInputElement).value);
+	}
 
 	function typeBadge(type: WaterBodyType): string {
 		const classes: Record<WaterBodyType, string> = {
@@ -23,7 +41,7 @@
 		return `badge ${classes[type]}`;
 	}
 
-	// --- Create / Edit form ---
+	// --- Formulario crear/editar ---
 	let showForm = $state(false);
 	let editing = $state<WaterBodyResponse | null>(null);
 	let saving = $state(false);
@@ -31,13 +49,10 @@
 
 	let formName = $state('');
 	let formType = $state<WaterBodyType>('RIVER');
-	let formWidth = $state<string>('');
-	let formHeight = $state<string>('');
+	let formWidth = $state('');
+	let formHeight = $state('');
 	let formLat = $state(-16.5);
 	let formLong = $state(-68.15);
-
-	// The cascade lives in the shared locationsStore (selectedDepartamento/
-	// selectedMunicipio/selectedCommunity).
 
 	function openCreate(): void {
 		editing = null;
@@ -65,20 +80,21 @@
 		showForm = true;
 	}
 
-	/** Walks Departamento -> Municipio -> Community to pre-select the cascade. */
+	// Recorre el índice de ubicaciones para preseleccionar la cascada.
 	async function resolveCascade(communityId: string): Promise<void> {
-		await locations.loadDepartamentos();
-		for (const departamento of locations.departamentos) {
-			await locations.selectDepartamento(departamento);
-			for (const municipio of locations.municipios) {
-				await locations.selectMunicipio(municipio);
-				const match = locations.communities.find((community) => community.id === communityId);
-				if (match) {
-					locations.selectCommunity(match);
-					return;
-				}
-			}
-		}
+		await Promise.all([locations.loadAllDepartamentos(), locations.ensureIndex()]);
+		const entry = locations.hierarchyEntry(communityId);
+		if (!entry) return;
+
+		const departamento = locations.departamentos.find((d) => d.id === entry.departamentoId);
+		if (!departamento) return;
+		await locations.selectDepartamento(departamento, 500);
+
+		const municipio = locations.municipios.find((m) => m.id === entry.municipioId);
+		if (!municipio) return;
+		await locations.selectMunicipio(municipio, 500);
+
+		locations.selectCommunity(locations.communities.find((c) => c.id === communityId) ?? null);
 	}
 
 	function closeForm(): void {
@@ -90,18 +106,18 @@
 		event.preventDefault();
 		if (saving) return;
 		if (!locations.selectedCommunity) {
-			formError = 'Select Departamento, Municipio and Community.';
+			formError = 'Selecciona departamento, municipio y comunidad.';
 			return;
 		}
 
-		const width = formWidth === '' ? null : Number(formWidth);
-		const height = formHeight  === '' ? null : Number(formHeight);
+		const width = formWidth.trim() === '' ? null : Number(formWidth);
+		const height = formHeight.trim() === '' ? null : Number(formHeight);
 		if (width !== null && (Number.isNaN(width) || width <= 0)) {
-			formError = 'Width must be a positive number.';
+			formError = 'El ancho debe ser un número positivo.';
 			return;
 		}
 		if (height !== null && (Number.isNaN(height) || height <= 0)) {
-			formError = 'Height must be a positive number.';
+			formError = 'La altura debe ser un número positivo.';
 			return;
 		}
 
@@ -109,7 +125,7 @@
 		formError = null;
 		const error = editing
 			? await store.update(editing.id, {
-					name: formName,
+					name: formName.trim(),
 					type: formType,
 					lat: formLat,
 					long: formLong,
@@ -119,7 +135,7 @@
 				})
 			: await store.create({
 					community_id: locations.selectedCommunity.id,
-					name: formName,
+					name: formName.trim(),
 					type: formType,
 					lat: formLat,
 					long: formLong,
@@ -131,10 +147,11 @@
 			formError = error;
 			return;
 		}
+		toast.success(editing ? 'Cuerpo de agua actualizado.' : 'Cuerpo de agua creado.');
 		closeForm();
 	}
 
-	// --- Delete ---
+	// --- Eliminación ---
 	let deleting = $state<WaterBodyResponse | null>(null);
 	let deleteBusy = $state(false);
 	let deleteError = $state<string | null>(null);
@@ -157,12 +174,12 @@
 			deleteError = error;
 			return;
 		}
+		toast.success('Cuerpo de agua eliminado.');
 		deleting = null;
 	}
 
-	// --- Gallery ---
+	// --- Galería multimedia ---
 	let galleryFor = $state<WaterBodyResponse | null>(null);
-	let galleryInput = $state<HTMLDivElement | null>(null);
 
 	function openGallery(waterBody: WaterBodyResponse): void {
 		galleryFor = waterBody;
@@ -180,13 +197,14 @@
 		input.value = '';
 		if (!galleryFor) return;
 		await store.uploadToGallery(galleryFor, files);
+		if (!store.galleryError) toast.success('Multimedia subida y vinculada.');
 	}
 </script>
 
 <div class="p-4">
 	<div class="d-flex align-items-center justify-content-between mb-3">
-		<h1 class="h3 mb-0">Water Bodies</h1>
-		<button class="btn btn-primary" onclick={openCreate}>Create Water Body</button>
+		<h1 class="h3 mb-0">Cuerpos de Agua</h1>
+		<button class="btn btn-primary" onclick={openCreate}>Crear cuerpo de agua</button>
 	</div>
 
 	{#if store.error}
@@ -195,27 +213,38 @@
 
 	<div class="card shadow-sm">
 		<div class="card-body">
+			<input
+				class="form-control mb-3"
+				type="search"
+				placeholder="Buscar cuerpo de agua…"
+				value={store.searchTerm}
+				oninput={search}
+				aria-label="Buscar cuerpos de agua"
+			/>
+
 			<div class="table-responsive">
 				<table class="table table-hover align-middle mb-0">
 					<thead class="table-light">
 						<tr>
-							<th scope="col">Name</th>
-							<th scope="col">Type</th>
-							<th scope="col">Coordinates</th>
-							<th scope="col">Dimensions (m)</th>
-							<th scope="col" class="text-end">Actions</th>
+							<th scope="col">Nombre</th>
+							<th scope="col">Categoría</th>
+							<th scope="col">Ubicación</th>
+							<th scope="col">Coordenadas</th>
+							<th scope="col">Dimensiones (m)</th>
+							<th scope="col" class="text-end">Acciones</th>
 						</tr>
 					</thead>
 					<tbody>
 						{#if store.loading}
-							<tr><td colspan="5" class="text-center text-waterman-muted py-4">Loading…</td></tr>
+							<LoadingRows cols={6} />
 						{:else if store.waterBodies.length === 0}
-							<tr><td colspan="5" class="text-center text-waterman-muted py-4">No water bodies yet.</td></tr>
+							<tr><td colspan="6" class="text-center text-waterman-muted py-4">Aún no hay cuerpos de agua.</td></tr>
 						{:else}
 							{#each store.waterBodies as waterBody (waterBody.id)}
 								<tr>
 									<td class="fw-semibold">{waterBody.name}</td>
-									<td><span class={typeBadge(waterBody.type)}>{waterBody.type}</span></td>
+									<td><span class={typeBadge(waterBody.type)}>{waterBodyTypeLabel(waterBody.type)}</span></td>
+									<td class="small">{locationLabel(waterBody)}</td>
 									<td class="font-monospace small">
 										{waterBody.lat.toFixed(5)}, {waterBody.long.toFixed(5)}
 									</td>
@@ -224,13 +253,13 @@
 									</td>
 									<td class="text-end">
 										<button class="btn btn-sm btn-outline-primary me-1" onclick={() => openGallery(waterBody)}>
-											Media
+											Multimedia
 										</button>
 										<button class="btn btn-sm btn-outline-primary me-1" onclick={() => void openEdit(waterBody)}>
-											Edit
+											Editar
 										</button>
 										<button class="btn btn-sm btn-outline-danger" onclick={() => askDelete(waterBody)}>
-											Delete
+											Eliminar
 										</button>
 									</td>
 								</tr>
@@ -239,6 +268,8 @@
 					</tbody>
 				</table>
 			</div>
+
+			<Pager page={store.pageNumber} pageCount={store.pageCount} disabled={store.loading} onchange={(page) => void store.goToPage(page)} />
 		</div>
 	</div>
 </div>
@@ -249,8 +280,8 @@
 			<div class="modal-content">
 				<form onsubmit={save} novalidate>
 					<div class="modal-header">
-						<h5 class="modal-title">{editing ? `Edit ${editing.name}` : 'Create Water Body'}</h5>
-						<button type="button" class="btn-close" aria-label="Close" onclick={closeForm}></button>
+						<h5 class="modal-title">{editing ? `Editar ${editing.name}` : 'Crear cuerpo de agua'}</h5>
+						<button type="button" class="btn-close" aria-label="Cerrar" onclick={closeForm}></button>
 					</div>
 					<div class="modal-body">
 						{#if formError}
@@ -259,23 +290,23 @@
 
 						<div class="row g-3">
 							<div class="col-md-4">
-								<label class="form-label" for="wb-name">Name</label>
+								<label class="form-label" for="wb-name">Nombre</label>
 								<input id="wb-name" class="form-control" type="text" bind:value={formName} required maxlength={150} />
 							</div>
 							<div class="col-md-4">
-								<label class="form-label" for="wb-type">Category</label>
+								<label class="form-label" for="wb-type">Categoría</label>
 								<select id="wb-type" class="form-select" bind:value={formType}>
 									{#each WATER_BODY_TYPES as type (type)}
-										<option value={type}>{type}</option>
+										<option value={type}>{WATER_BODY_TYPE_LABELS[type]}</option>
 									{/each}
 								</select>
 							</div>
 							<div class="col-md-2">
-								<label class="form-label" for="wb-width">Width (m)</label>
+								<label class="form-label" for="wb-width">Ancho (m)</label>
 								<input id="wb-width" class="form-control" type="number" step="0.01" min="0" bind:value={formWidth} />
 							</div>
 							<div class="col-md-2">
-								<label class="form-label" for="wb-height">Height (m)</label>
+								<label class="form-label" for="wb-height">Profundidad (m)</label>
 								<input id="wb-height" class="form-control" type="number" step="0.01" min="0" bind:value={formHeight} />
 							</div>
 
@@ -290,7 +321,7 @@
 									}}
 									value={locations.selectedDepartamento?.id ?? ''}
 								>
-									<option value="" disabled>Select…</option>
+									<option value="" disabled>Selecciona…</option>
 									{#each locations.departamentos as departamento (departamento.id)}
 										<option value={departamento.id}>{departamento.name}</option>
 									{/each}
@@ -308,14 +339,14 @@
 									}}
 									value={locations.selectedMunicipio?.id ?? ''}
 								>
-									<option value="" disabled>Select…</option>
+									<option value="" disabled>Selecciona…</option>
 									{#each locations.municipios as municipio (municipio.id)}
 										<option value={municipio.id}>{municipio.name}</option>
 									{/each}
 								</select>
 							</div>
 							<div class="col-md-4">
-								<label class="form-label" for="wb-community">Community</label>
+								<label class="form-label" for="wb-community">Comunidad</label>
 								<select
 									id="wb-community"
 									class="form-select"
@@ -326,7 +357,7 @@
 									}}
 									value={locations.selectedCommunity?.id ?? ''}
 								>
-									<option value="" disabled>Select…</option>
+									<option value="" disabled>Selecciona…</option>
 									{#each locations.communities as community (community.id)}
 										<option value={community.id}>{community.name}</option>
 									{/each}
@@ -344,9 +375,9 @@
 						</div>
 					</div>
 					<div class="modal-footer">
-						<button type="button" class="btn btn-outline-secondary" onclick={closeForm}>Cancel</button>
+						<button type="button" class="btn btn-outline-secondary" onclick={closeForm}>Cancelar</button>
 						<button type="submit" class="btn btn-primary" disabled={saving}>
-							{saving ? 'Saving…' : 'Save'}
+							{saving ? 'Guardando…' : 'Guardar'}
 						</button>
 					</div>
 				</form>
@@ -361,21 +392,21 @@
 		<div class="modal-dialog modal-dialog-centered modal-sm">
 			<div class="modal-content">
 				<div class="modal-header">
-					<h5 class="modal-title">Delete water body</h5>
-					<button type="button" class="btn-close" aria-label="Close" onclick={cancelDelete}></button>
+					<h5 class="modal-title">Eliminar cuerpo de agua</h5>
+					<button type="button" class="btn-close" aria-label="Cerrar" onclick={cancelDelete}></button>
 				</div>
 				<div class="modal-body">
 					{#if deleteError}
 						<div class="alert alert-danger py-2 mb-2" role="alert">{deleteError}</div>
 					{/if}
 					<p class="mb-0">
-						Delete <strong>{deleting.name}</strong>? This action cannot be undone.
+						¿Eliminar <strong>{deleting.name}</strong>? Esta acción no se puede deshacer.
 					</p>
 				</div>
 				<div class="modal-footer">
-					<button type="button" class="btn btn-outline-secondary" onclick={cancelDelete}>Cancel</button>
+					<button type="button" class="btn btn-outline-secondary" onclick={cancelDelete}>Cancelar</button>
 					<button type="button" class="btn btn-danger" disabled={deleteBusy} onclick={() => void confirmDelete()}>
-						{deleteBusy ? 'Deleting…' : 'Delete'}
+						{deleteBusy ? 'Eliminando…' : 'Eliminar'}
 					</button>
 				</div>
 			</div>
@@ -389,15 +420,15 @@
 		<div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
 			<div class="modal-content">
 				<div class="modal-header">
-					<h5 class="modal-title">Media gallery — {galleryFor.name}</h5>
-					<button type="button" class="btn-close" aria-label="Close" onclick={closeGallery}></button>
+					<h5 class="modal-title">Galería multimedia — {galleryFor.name}</h5>
+					<button type="button" class="btn-close" aria-label="Cerrar" onclick={closeGallery}></button>
 				</div>
 				<div class="modal-body">
 					{#if store.galleryError}
 						<div class="alert alert-danger py-2" role="alert">{store.galleryError}</div>
 					{/if}
 
-					<div class="input-group mb-3" bind:this={galleryInput}>
+					<div class="input-group mb-3">
 						<input
 							class="form-control"
 							type="file"
@@ -407,24 +438,24 @@
 							disabled={store.galleryUploading}
 						/>
 						<span class="input-group-text text-waterman-muted">
-							{store.galleryUploading ? 'Uploading…' : 'Images or videos'}
+							{store.galleryUploading ? 'Subiendo…' : 'Imágenes o videos'}
 						</span>
 					</div>
 
 					{#if store.galleryLoading}
-						<p class="text-waterman-muted">Loading gallery…</p>
+						<p class="text-waterman-muted">Cargando galería…</p>
 					{:else if !store.gallery || store.gallery.media.length === 0}
-						<p class="text-waterman-muted mb-0">No media attached yet.</p>
+						<p class="text-waterman-muted mb-0">Aún no hay multimedia adjunta.</p>
 					{:else}
 						<div class="row g-2">
 							{#each store.gallery.media as item (item.id)}
 								<div class="col-4 col-md-3">
 									<div class="position-relative border rounded overflow-hidden">
-										<img src={item.url} alt="Media {item.id}" class="w-100" style="height: 120px; object-fit: cover;" />
+										<img src={item.url} alt="Multimedia {item.id}" class="w-100" style="height: 120px; object-fit: cover;" />
 										<button
 											type="button"
 											class="btn btn-sm btn-danger position-absolute top-0 end-0 m-1"
-											aria-label="Remove media"
+											aria-label="Quitar multimedia"
 											onclick={() => {
 												if (!galleryFor) return;
 												void store.removeFromGallery(galleryFor, item.id);
@@ -439,7 +470,7 @@
 					{/if}
 				</div>
 				<div class="modal-footer">
-					<button type="button" class="btn btn-outline-secondary" onclick={closeGallery}>Close</button>
+					<button type="button" class="btn btn-outline-secondary" onclick={closeGallery}>Cerrar</button>
 				</div>
 			</div>
 		</div>

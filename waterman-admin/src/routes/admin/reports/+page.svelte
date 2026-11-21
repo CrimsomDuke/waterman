@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { PublicWaterBodySummary } from '#lib/dtos/public';
+	import { waterBodyTypeLabel } from '#lib/dtos/waterbodies';
 	import { publicRepository } from '#lib/repositories/public';
 	import { locationsStore } from '#lib/services/locations.svelte';
 	import { getErrorMessage } from '#lib/utils/wrappers/base_result';
@@ -12,7 +13,7 @@
 	let error = $state<string | null>(null);
 
 	onMount(() => {
-		void locations.loadDepartamentos();
+		void locations.loadAllDepartamentos();
 		void load();
 	});
 
@@ -29,7 +30,6 @@
 		}
 	}
 
-	// Community report: only water bodies inside the selected community.
 	const report = $derived(
 		locations.selectedCommunity
 			? summaries.filter((summary) => summary.community_id === locations.selectedCommunity?.id)
@@ -48,9 +48,9 @@
 </script>
 
 <div class="p-4">
-	<h1 class="h3 mb-1">Community Analysis Report</h1>
+	<h1 class="h3 mb-1">Reporte de Análisis por Comunidad</h1>
 	<p class="text-waterman-muted mb-3">
-		Pick a Departamento, Municipio and Community to summarize its water bodies and sampling status.
+		Selecciona departamento, municipio y comunidad para resumir sus cuerpos de agua y su estado de muestreo.
 	</p>
 
 	{#if error}
@@ -71,7 +71,7 @@
 							void locations.selectDepartamento(selected ?? null);
 						}}
 					>
-						<option value="" disabled>Select…</option>
+						<option value="" disabled>Selecciona…</option>
 						{#each locations.departamentos as departamento (departamento.id)}
 							<option value={departamento.id}>{departamento.name}</option>
 						{/each}
@@ -89,14 +89,14 @@
 							void locations.selectMunicipio(selected ?? null);
 						}}
 					>
-						<option value="" disabled>Select…</option>
+						<option value="" disabled>Selecciona…</option>
 						{#each locations.municipios as municipio (municipio.id)}
 							<option value={municipio.id}>{municipio.name}</option>
 						{/each}
 					</select>
 				</div>
 				<div class="col-md-4">
-					<label class="form-label small" for="report-community">Community</label>
+					<label class="form-label small" for="report-community">Comunidad</label>
 					<select
 						id="report-community"
 						class="form-select"
@@ -107,7 +107,7 @@
 							locations.selectCommunity(selected ?? null);
 						}}
 					>
-						<option value="" disabled>Select…</option>
+						<option value="" disabled>Selecciona…</option>
 						{#each locations.communities as community (community.id)}
 							<option value={community.id}>{community.name}</option>
 						{/each}
@@ -118,21 +118,21 @@
 	</div>
 
 	{#if !locations.selectedCommunity}
-		<div class="alert alert-info mb-0">Select a community to generate the report.</div>
+		<div class="alert alert-info mb-0">Selecciona una comunidad para generar el reporte.</div>
 	{:else if loading}
-		<p class="text-waterman-muted">Loading report…</p>
+		<p class="text-waterman-muted">Cargando reporte…</p>
 	{:else}
 		<div class="d-flex gap-3 mb-3">
 			<div class="card text-center flex-grow-1">
 				<div class="card-body py-3">
 					<div class="h3 mb-0">{report.length}</div>
-					<div class="text-waterman-muted small">Water bodies</div>
+					<div class="text-waterman-muted small">Cuerpos de agua</div>
 				</div>
 			</div>
 			<div class="card text-center flex-grow-1">
 				<div class="card-body py-3">
 					<div class="h3 mb-0">{sampledCount}</div>
-					<div class="text-waterman-muted small">With published research</div>
+					<div class="text-waterman-muted small">Con investigación publicada</div>
 				</div>
 			</div>
 		</div>
@@ -143,25 +143,25 @@
 					<table class="table table-hover align-middle mb-0">
 						<thead class="table-light">
 							<tr>
-								<th scope="col">Water body</th>
-								<th scope="col">Type</th>
-								<th scope="col">Quality status</th>
-								<th scope="col">Latest NTU</th>
-								<th scope="col">Latest sample</th>
-								<th scope="col">Published researches</th>
+								<th scope="col">Cuerpo de agua</th>
+								<th scope="col">Categoría</th>
+								<th scope="col">Estado del agua</th>
+								<th scope="col">Última NTU</th>
+								<th scope="col">Última muestra</th>
+								<th scope="col">Investigaciones publicadas</th>
 							</tr>
 						</thead>
 						<tbody>
 							{#if report.length === 0}
-								<tr><td colspan="6" class="text-center text-waterman-muted py-4">No water bodies in this community.</td></tr>
+								<tr><td colspan="6" class="text-center text-waterman-muted py-4">No hay cuerpos de agua en esta comunidad.</td></tr>
 							{:else}
 								{#each report as summary (summary.id)}
 									<tr>
 										<td class="fw-semibold">{summary.name}</td>
-										<td>{summary.type}</td>
+										<td>{waterBodyTypeLabel(summary.type)}</td>
 										<td><span class={statusBadge(summary.quality_status)}>{summary.quality_status}</span></td>
 										<td>{summary.latest_ntu ?? '—'}</td>
-										<td>{summary.latest_sample_date ? new Date(summary.latest_sample_date).toLocaleDateString() : '—'}</td>
+										<td>{summary.latest_sample_date ? new Date(summary.latest_sample_date).toLocaleDateString('es-BO') : '—'}</td>
 										<td><span class="badge text-bg-light border">{summary.published_research_count}</span></td>
 									</tr>
 								{/each}

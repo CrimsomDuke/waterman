@@ -56,5 +56,5 @@
 
 <div bind:this={container} class="rounded border" style="height: {height}px; z-index: 0;"></div>
 <p class="text-waterman-muted small mt-2 mb-0">
-	Click the map or drag the pin to set the sampling coordinates.
+	Haz clic en el mapa o arrastra el pin para fijar las coordenadas del muestreo.
 </p>

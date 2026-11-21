@@ -126,26 +126,42 @@ via `import { ... } from '$app/env/public'` — **not** `$env/dynamic/public`
 | Media gallery | inside water bodies | `media.svelte.ts` (coordination) | Upload via BLS proxy (`POST /api/v1/media`, field `file`) → collect MediaFile IDs → `linkMedia({media_ids})`. Unlink removes the thumbnail. |
 | Schedule | `/admin/schedule` | `schedule.svelte.ts` → `fieldresearch.ts` + `analyses.ts` | Filters (Departamento/Water body/Technician), create/edit/delete, Review modal: assign water bodies, write `information_article`, publish/unpublish. Domain locks (sampled trips) surface as backend errors. |
 | Reports | `/admin/reports` | page + `repositories/public.ts` | Client-side aggregation from the public portal endpoint: pick a Community → water body summaries with `quality_status`, `latest_ntu`, published count. |
-| Technician | `/technician`, `/technician/[id]` | `technician.svelte.ts` → `analyses.ts` | Trip list (auto-scoped by the JWT), sampling cards per water body research: flow form previews A = w×h and Q = A×V, turbidity form previews the exact backend NTU labels (mirrored in `calculations.ts`), session entries editable/deletable, evidence gallery upload/remove. |
+| Technician | `/technician`, `/technician/[id]` | `technician.svelte.ts` → `analyses.ts` | Trip list (auto-scoped by the JWT), sampling cards per water body research: flow form previews A = w×h and Q = A×V, turbidity form previews the exact backend NTU labels (mirrored in `calculations.ts`), server-fetched records editable/deletable, evidence gallery upload/remove. |
 
-## 10. Known backend gaps (important to remember)
+## 10. Analyses history (now wired end-to-end)
 
-- **No GET endpoint lists analyses** of a water body research (only register/
-  update/delete by ID). The technician UI therefore keeps the records it
-  creates during the session in `$state`; they vanish on reload, and the
-  admin "review" view cannot display the technician's historical samples.
-  Adding `GET /water-body-researches/:id/flow-analyses` and
-  `.../turbidity-analyses` to the BLS would close both gaps.
+The BLS exposes `GET /water-body-researches/:id/flow-analyses` and
+`.../turbidity-analyses` (owner technician or any admin). The technician cards
+and the admin Review modal both fetch real, persistent sample lists through
+`analysesRepository.listFlow/listTurbidity`; mutations refresh the list from
+the server afterwards.
+
+## 11. Remaining known gaps
+
 - **No dedicated report endpoint** — `/admin/reports` aggregates the public
   summaries client-side.
 - Location hierarchy has no update/delete routes.
+- Backend error messages (e.g. `invalid username or password`) are returned
+  in English by the BLS; only static UI text is localized.
 
-## 11. What's done vs pending (per the use-case tracker)
+## 12. Language
+
+The entire UI is in **Spanish** (`<html lang="es">`): navigation, tables,
+forms, modals, previews and validation messages. Dates render with the
+`es-BO` locale. Water body categories display as Río / Arroyo / Lago /
+Humedal while sending the `RIVER/STREAM/LAKE/WETLAND` enums to the API.
+
+## 13. What's done vs pending
 
 **Done:** everything — foundation, auth, users, locations, water bodies +
-media, schedule + article/publish, community report, technician sampling with
-live previews and evidence uploads.
+media, schedule + article/publish + sample review, community report,
+technician sampling with live previews, evidence uploads, analyses history,
+plus UI polish: toasts (`toast.svelte.ts` + `Toasts.svelte`), loading
+skeletons (`LoadingRows.svelte`), server-side pagination via `Pager.svelte`
+(10 per page in users, water bodies, schedule and the three location
+panels), search on water bodies, and community/municipio names in the water
+body table (shared hierarchy index in `locationsStore`).
 
-**Remaining ideas:** refresh analyses lists once the BLS exposes GET
-endpoints, tests, and polish (loading skeletons, toasts, pagination in the
-directory pages that currently load up to 500 rows).
+**Remaining ideas:** tests (`calculations.ts` + one store), lean comment
+pass on older files, and the optional backend items (English error
+messages, location update/delete, server-side report endpoint).

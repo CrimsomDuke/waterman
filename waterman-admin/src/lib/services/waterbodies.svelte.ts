@@ -4,11 +4,14 @@ import { waterBodiesRepository } from '#lib/repositories/waterbodies';
 import { getErrorMessage } from '#lib/utils/wrappers/base_result';
 import { mediaService } from '#lib/services/media.svelte';
 
-const LIST_PAGE = { pageNumber: 1, pageSize: 500 };
+const PAGE_SIZE = 10;
 
 /** Reactive state for the water bodies directory and gallery management. */
 class WaterBodiesStore {
 	waterBodies = $state<WaterBodyResponse[]>([]);
+	pageNumber = $state(1);
+	totalCount = $state(0);
+	searchTerm = $state('');
 	loading = $state(false);
 	error = $state<string | null>(null);
 
@@ -18,11 +21,22 @@ class WaterBodiesStore {
 	galleryUploading = $state(false);
 	galleryError = $state<string | null>(null);
 
+	get pageCount(): number {
+		return Math.max(1, Math.ceil(this.totalCount / PAGE_SIZE));
+	}
+
 	async load(): Promise<void> {
 		this.loading = true;
 		this.error = null;
 		try {
-			this.waterBodies = (await waterBodiesRepository.list(LIST_PAGE)).Data;
+			const result = await waterBodiesRepository.list({
+				searchTerm: this.searchTerm.trim() || undefined,
+				pageNumber: this.pageNumber,
+				pageSize: PAGE_SIZE
+			});
+			this.waterBodies = result.Data;
+			this.totalCount = result.TotalCount;
+			this.pageNumber = result.PageNumber;
 		} catch (err) {
 			this.error = getErrorMessage(err);
 			this.waterBodies = [];
@@ -31,10 +45,22 @@ class WaterBodiesStore {
 		}
 	}
 
-	/** Creates a water body. Returns null on success, the error message otherwise. */
+	async search(term: string): Promise<void> {
+		this.searchTerm = term;
+		this.pageNumber = 1;
+		await this.load();
+	}
+
+	async goToPage(page: number): Promise<void> {
+		if (page < 1 || page > this.pageCount || page === this.pageNumber) return;
+		this.pageNumber = page;
+		await this.load();
+	}
+
 	async create(request: CreateWaterBodyRequest): Promise<string | null> {
 		try {
 			await waterBodiesRepository.create(request);
+			this.pageNumber = 1;
 			await this.load();
 			return null;
 		} catch (err) {
@@ -42,7 +68,6 @@ class WaterBodiesStore {
 		}
 	}
 
-	/** Updates a water body. Returns null on success, the error message otherwise. */
 	async update(id: string, request: UpdateWaterBodyRequest): Promise<string | null> {
 		try {
 			await waterBodiesRepository.update(id, request);
@@ -60,6 +85,7 @@ class WaterBodiesStore {
 	async remove(id: string): Promise<string | null> {
 		try {
 			await waterBodiesRepository.remove(id);
+			if (this.waterBodies.length === 1 && this.pageNumber > 1) this.pageNumber -= 1;
 			await this.load();
 			return null;
 		} catch (err) {

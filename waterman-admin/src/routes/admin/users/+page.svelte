@@ -1,7 +1,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import LoadingRows from '#lib/components/LoadingRows.svelte';
+	import Pager from '#lib/components/Pager.svelte';
 	import type { RoleName, UserResponse } from '#lib/dtos/users';
 	import { ROLES } from '#lib/dtos/users';
+	import { toast } from '#lib/services/toast.svelte';
 	import { usersStore } from '#lib/services/users.svelte';
 
 	const store = usersStore;
@@ -10,7 +13,7 @@
 		void store.load();
 	});
 
-	// --- Create / Edit form state ---
+	// --- Formulario crear/editar ---
 	let showForm = $state(false);
 	let editingUser = $state<UserResponse | null>(null);
 	let saving = $state(false);
@@ -72,10 +75,11 @@
 			formError = error;
 			return;
 		}
+		toast.success(editingUser ? 'Usuario actualizado.' : 'Usuario creado.');
 		closeForm();
 	}
 
-	// --- Delete confirmation ---
+	// --- Confirmación de eliminación ---
 	let deletingUser = $state<UserResponse | null>(null);
 	let deleting = $state(false);
 	let deleteError = $state<string | null>(null);
@@ -95,11 +99,11 @@
 		const error = await store.remove(deletingUser.id);
 		deleting = false;
 		if (error) {
-			// Domain restriction errors (e.g. technician linked to field trips)
-			// are surfaced to the admin instead of silently failing.
+			// Restricciones de dominio (p. ej. técnico asignado a salidas) se muestran aquí.
 			deleteError = error;
 			return;
 		}
+		toast.success('Usuario eliminado.');
 		deletingUser = null;
 	}
 
@@ -109,7 +113,7 @@
 
 	function formatDate(value?: string | null): string {
 		if (!value) return '—';
-		return new Date(value).toLocaleString();
+		return new Date(value).toLocaleString('es-BO');
 	}
 
 	function search(event: Event): void {
@@ -119,8 +123,8 @@
 
 <div class="p-4">
 	<div class="d-flex align-items-center justify-content-between mb-3">
-		<h1 class="h3 mb-0">Users</h1>
-		<button class="btn btn-primary" onclick={openCreate}>Create User</button>
+		<h1 class="h3 mb-0">Usuarios</h1>
+		<button class="btn btn-primary" onclick={openCreate}>Crear usuario</button>
 	</div>
 
 	{#if store.error}
@@ -133,21 +137,21 @@
 				<input
 					class="form-control"
 					type="search"
-					placeholder="Search by username or name…"
+					placeholder="Buscar por usuario o nombre…"
 					value={store.searchTerm}
 					oninput={search}
-					aria-label="Search users"
+					aria-label="Buscar usuarios"
 				/>
 				<select
 					class="form-select"
 					style="max-width: 14rem;"
 					value={store.roleFilter}
 					onchange={(event) => void store.filterByRole(event.currentTarget.value as '' | RoleName)}
-					aria-label="Filter by role"
+					aria-label="Filtrar por rol"
 				>
-					<option value="">All roles</option>
+					<option value="">Todos los roles</option>
 					{#each ROLES as role (role)}
-						<option value={role}>{role}</option>
+						<option value={role}>{role === 'ADMINISTRATOR' ? 'Administrador' : 'Técnico'}</option>
 					{/each}
 				</select>
 			</div>
@@ -156,33 +160,37 @@
 				<table class="table table-hover align-middle mb-0">
 					<thead class="table-light">
 						<tr>
-							<th scope="col">Username</th>
-							<th scope="col">Full name</th>
-							<th scope="col">Role</th>
-							<th scope="col">Created</th>
-							<th scope="col">Last login</th>
-							<th scope="col" class="text-end">Actions</th>
+							<th scope="col">Usuario</th>
+							<th scope="col">Nombre completo</th>
+							<th scope="col">Rol</th>
+							<th scope="col">Creación</th>
+							<th scope="col">Último acceso</th>
+							<th scope="col" class="text-end">Acciones</th>
 						</tr>
 					</thead>
 					<tbody>
 						{#if store.loading}
-							<tr><td colspan="6" class="text-center text-waterman-muted py-4">Loading…</td></tr>
+							<LoadingRows cols={6} />
 						{:else if store.users.length === 0}
-							<tr><td colspan="6" class="text-center text-waterman-muted py-4">No users found.</td></tr>
+							<tr><td colspan="6" class="text-center text-waterman-muted py-4">No hay usuarios registrados.</td></tr>
 						{:else}
 							{#each store.users as user (user.id)}
 								<tr>
 									<td class="fw-semibold">{user.username}</td>
 									<td>{fullName(user)}</td>
-									<td><span class="badge text-bg-light border">{user.role_name}</span></td>
+									<td>
+										<span class="badge text-bg-light border">
+											{user.role_name === 'ADMINISTRATOR' ? 'Administrador' : 'Técnico'}
+										</span>
+									</td>
 									<td>{formatDate(user.creation_date)}</td>
 									<td>{formatDate(user.last_login_date)}</td>
 									<td class="text-end">
 										<button class="btn btn-sm btn-outline-primary me-1" onclick={() => openEdit(user)}>
-											Edit
+											Editar
 										</button>
 										<button class="btn btn-sm btn-outline-danger" onclick={() => askDelete(user)}>
-											Delete
+											Eliminar
 										</button>
 									</td>
 								</tr>
@@ -192,27 +200,12 @@
 				</table>
 			</div>
 
-			<nav class="d-flex align-items-center justify-content-between mt-3" aria-label="Users pagination">
-				<span class="text-waterman-muted small">
-					{store.totalCount} user(s) — page {store.pageNumber} of {store.pageCount}
-				</span>
-				<div class="btn-group">
-					<button
-						class="btn btn-sm btn-outline-secondary"
-						disabled={store.pageNumber <= 1 || store.loading}
-						onclick={() => void store.goToPage(store.pageNumber - 1)}
-					>
-						Previous
-					</button>
-					<button
-						class="btn btn-sm btn-outline-secondary"
-						disabled={store.pageNumber >= store.pageCount || store.loading}
-						onclick={() => void store.goToPage(store.pageNumber + 1)}
-					>
-						Next
-					</button>
-				</div>
-			</nav>
+			<Pager
+				page={store.pageNumber}
+				pageCount={store.pageCount}
+				disabled={store.loading}
+				onchange={(page) => void store.goToPage(page)}
+			/>
 		</div>
 	</div>
 </div>
@@ -223,8 +216,8 @@
 			<div class="modal-content">
 				<form onsubmit={save} novalidate>
 					<div class="modal-header">
-						<h5 class="modal-title">{editingUser ? `Edit ${editingUser.username}` : 'Create User'}</h5>
-						<button type="button" class="btn-close" aria-label="Close" onclick={closeForm}></button>
+						<h5 class="modal-title">{editingUser ? `Editar ${editingUser.username}` : 'Crear usuario'}</h5>
+						<button type="button" class="btn-close" aria-label="Cerrar" onclick={closeForm}></button>
 					</div>
 					<div class="modal-body">
 						{#if formError}
@@ -232,43 +225,43 @@
 						{/if}
 
 						<div class="mb-3">
-							<label class="form-label" for="user-username">Username</label>
+							<label class="form-label" for="user-username">Usuario</label>
 							<input id="user-username" class="form-control" type="text" bind:value={formUsername} disabled={!!editingUser} required />
 						</div>
 						<div class="row">
 							<div class="col mb-3">
-								<label class="form-label" for="user-first-name">First name</label>
+								<label class="form-label" for="user-first-name">Nombre</label>
 								<input id="user-first-name" class="form-control" type="text" bind:value={formFirstName} required />
 							</div>
 							<div class="col mb-3">
-								<label class="form-label" for="user-last-name">Last name</label>
+								<label class="form-label" for="user-last-name">Apellido</label>
 								<input id="user-last-name" class="form-control" type="text" bind:value={formLastName} required />
 							</div>
 						</div>
 
 						{#if editingUser}
 							<p class="text-waterman-muted small mb-0">
-								Only first and last name can be edited after creation.
+								Solo se pueden editar el nombre y el apellido después de la creación.
 							</p>
 						{:else}
 							<div class="mb-3">
-								<label class="form-label" for="user-password">Password</label>
+								<label class="form-label" for="user-password">Contraseña</label>
 								<input id="user-password" class="form-control" type="password" autocomplete="new-password" bind:value={formPassword} required />
 							</div>
 							<div class="mb-0">
-								<label class="form-label" for="user-role">Role</label>
+								<label class="form-label" for="user-role">Rol</label>
 								<select id="user-role" class="form-select" bind:value={formRole}>
 									{#each ROLES as role (role)}
-										<option value={role}>{role}</option>
+										<option value={role}>{role === 'ADMINISTRATOR' ? 'Administrador' : 'Técnico'}</option>
 									{/each}
 								</select>
 							</div>
 						{/if}
 					</div>
 					<div class="modal-footer">
-						<button type="button" class="btn btn-outline-secondary" onclick={closeForm}>Cancel</button>
+						<button type="button" class="btn btn-outline-secondary" onclick={closeForm}>Cancelar</button>
 						<button type="submit" class="btn btn-primary" disabled={saving}>
-							{saving ? 'Saving…' : 'Save'}
+							{saving ? 'Guardando…' : 'Guardar'}
 						</button>
 					</div>
 				</form>
@@ -283,21 +276,21 @@
 		<div class="modal-dialog modal-dialog-centered modal-sm">
 			<div class="modal-content">
 				<div class="modal-header">
-					<h5 class="modal-title">Delete user</h5>
-					<button type="button" class="btn-close" aria-label="Close" onclick={cancelDelete}></button>
+					<h5 class="modal-title">Eliminar usuario</h5>
+					<button type="button" class="btn-close" aria-label="Cerrar" onclick={cancelDelete}></button>
 				</div>
 				<div class="modal-body">
 					{#if deleteError}
 						<div class="alert alert-danger py-2 mb-2" role="alert">{deleteError}</div>
 					{/if}
 					<p class="mb-0">
-						Delete <strong>{deletingUser.username}</strong>? This action cannot be undone.
+						¿Eliminar a <strong>{deletingUser.username}</strong>? Esta acción no se puede deshacer.
 					</p>
 				</div>
 				<div class="modal-footer">
-					<button type="button" class="btn btn-outline-secondary" onclick={cancelDelete}>Cancel</button>
+					<button type="button" class="btn btn-outline-secondary" onclick={cancelDelete}>Cancelar</button>
 					<button type="button" class="btn btn-danger" disabled={deleting} onclick={() => void confirmDelete()}>
-						{deleting ? 'Deleting…' : 'Delete'}
+						{deleting ? 'Eliminando…' : 'Eliminar'}
 					</button>
 				</div>
 			</div>

@@ -98,6 +98,10 @@ type IAnalysisService interface {
 	RegisterTurbidity(ctx context.Context, waterBodyResearchID uuid.UUID, claims *domservices.TokenClaims, request dtos.CreateTurbidityAnalysisRequest) wrappers.BaseResult[*dtos.TurbidityAnalysisResponse]
 	UpdateTurbidity(ctx context.Context, turbidityAnalysisID uuid.UUID, claims *domservices.TokenClaims, request dtos.UpdateTurbidityAnalysisRequest) wrappers.BaseResult[*dtos.TurbidityAnalysisResponse]
 	DeleteTurbidity(ctx context.Context, turbidityAnalysisID uuid.UUID, claims *domservices.TokenClaims) wrappers.BaseResult[bool]
+
+	// Listing (Admins and the owning technician; enforced through the JWT).
+	ListFlow(ctx context.Context, waterBodyResearchID uuid.UUID, claims *domservices.TokenClaims) wrappers.BaseResult[[]*dtos.FlowAnalysisResponse]
+	ListTurbidity(ctx context.Context, waterBodyResearchID uuid.UUID, claims *domservices.TokenClaims) wrappers.BaseResult[[]*dtos.TurbidityAnalysisResponse]
 }
 
 type analysisService struct {
@@ -359,6 +363,43 @@ func (s *analysisService) getTurbidityForUpdate(turbidityAnalysisID uuid.UUID, c
 	}
 
 	return analysis, nil
+}
+
+// ---------- Listing ----------
+
+func (s *analysisService) ListFlow(_ context.Context, waterBodyResearchID uuid.UUID, claims *domservices.TokenClaims) wrappers.BaseResult[[]*dtos.FlowAnalysisResponse] {
+	// Admins bypass; technicians must own the trip (404/403 handled by the controller).
+	if _, err := verifyWaterBodyResearchAccess(s.waterBodyResearchRepo, waterBodyResearchID, claims); err != nil {
+		return wrappers.NewErrorBaseResult[[]*dtos.FlowAnalysisResponse](err.Error())
+	}
+
+	analyses, err := s.flowAnalysisRepo.GetByWaterBodyResearch(waterBodyResearchID)
+	if err != nil {
+		return wrappers.NewErrorBaseResult[[]*dtos.FlowAnalysisResponse](fmt.Sprintf("failed to list flow analyses: %v", err))
+	}
+
+	responses := make([]*dtos.FlowAnalysisResponse, 0, len(analyses))
+	for _, analysis := range analyses {
+		responses = append(responses, mappers.ToFlowAnalysisResponse(analysis))
+	}
+	return wrappers.NewSuccessBaseResult(responses)
+}
+
+func (s *analysisService) ListTurbidity(_ context.Context, waterBodyResearchID uuid.UUID, claims *domservices.TokenClaims) wrappers.BaseResult[[]*dtos.TurbidityAnalysisResponse] {
+	if _, err := verifyWaterBodyResearchAccess(s.waterBodyResearchRepo, waterBodyResearchID, claims); err != nil {
+		return wrappers.NewErrorBaseResult[[]*dtos.TurbidityAnalysisResponse](err.Error())
+	}
+
+	analyses, err := s.turbidityAnalysisRepo.GetByWaterBodyResearch(waterBodyResearchID)
+	if err != nil {
+		return wrappers.NewErrorBaseResult[[]*dtos.TurbidityAnalysisResponse](fmt.Sprintf("failed to list turbidity analyses: %v", err))
+	}
+
+	responses := make([]*dtos.TurbidityAnalysisResponse, 0, len(analyses))
+	for _, analysis := range analyses {
+		responses = append(responses, mappers.ToTurbidityAnalysisResponse(analysis))
+	}
+	return wrappers.NewSuccessBaseResult(responses)
 }
 
 // ---------- Helpers ----------

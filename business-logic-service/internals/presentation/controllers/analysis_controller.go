@@ -52,6 +52,8 @@ func (c *AnalysisController) RegisterRoutes(g *gin.RouterGroup, authMiddleware *
 	// Sampling-site resources
 	routes.POST("/water-body-researches/:id/flow-analyses", c.RegisterFlow)
 	routes.POST("/water-body-researches/:id/turbidity-analyses", c.RegisterTurbidity)
+	routes.GET("/water-body-researches/:id/flow-analyses", c.ListFlow)
+	routes.GET("/water-body-researches/:id/turbidity-analyses", c.ListTurbidity)
 	routes.GET("/water-body-researches/:id/media", c.GetMedia)
 	routes.POST("/water-body-researches/:id/media", c.LinkMedia)
 	routes.DELETE("/water-body-researches/:id/media/:mediaId", c.UnlinkMedia)
@@ -132,6 +134,36 @@ func (c *AnalysisController) RegisterFlow(ctx *gin.Context) {
 	}
 
 	ctx.JSON(http.StatusCreated, result)
+}
+
+// ListFlow godoc
+// @Summary 	List the Flow Analyses of a sampling site (Owner or Admin)
+// @Description Returns every Flow Analysis recorded on a sampling site. Admins may list any; technicians only the trips assigned to them.
+// @Tags 		Analyses
+// @Produce 	json
+// @Security 	BearerAuth
+// @Param 		id path string true "WaterBodyResearch ID"
+// @Success 	200 {object} wrappers.BaseResult[[]dtos.FlowAnalysisResponse]
+// @Failure 	400 {object} wrappers.BaseResult[any]
+// @Failure 	403 {object} wrappers.BaseResult[any]
+// @Failure 	404 {object} wrappers.BaseResult[any]
+// @Failure 	500 {object} wrappers.BaseResult[any]
+// @Router 		/water-body-researches/{id}/flow-analyses [get]
+func (c *AnalysisController) ListFlow(ctx *gin.Context) {
+	waterBodyResearchID, err := uuid.Parse(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, wrappers.NewErrorBaseResult[any]("malformed sampling site ID"))
+		return
+	}
+
+	claims, _ := middlewares.GetTokenClaims(ctx)
+	result := c.analysisService.ListFlow(ctx.Request.Context(), waterBodyResearchID, claims)
+	if !result.Success {
+		ctx.JSON(c.statusFor(result.ErrorMessage), wrappers.NewErrorBaseResult[any](*result.ErrorMessage))
+		return
+	}
+
+	ctx.JSON(http.StatusOK, result)
 }
 
 // PUT /api/v1/analyses/flow/:analysisId
@@ -308,6 +340,36 @@ func (c *AnalysisController) DeleteTurbidity(ctx *gin.Context) {
 
 	claims, _ := middlewares.GetTokenClaims(ctx)
 	result := c.analysisService.DeleteTurbidity(ctx.Request.Context(), turbidityAnalysisID, claims)
+	if !result.Success {
+		ctx.JSON(c.statusFor(result.ErrorMessage), wrappers.NewErrorBaseResult[any](*result.ErrorMessage))
+		return
+	}
+
+	ctx.JSON(http.StatusOK, result)
+}
+
+// ListTurbidity godoc
+// @Summary 	List the Turbidity Analyses of a sampling site (Owner or Admin)
+// @Description Returns every Turbidity Analysis recorded on a sampling site. Admins may list any; technicians only the trips assigned to them.
+// @Tags 		Analyses
+// @Produce 	json
+// @Security 	BearerAuth
+// @Param 		id path string true "WaterBodyResearch ID"
+// @Success 	200 {object} wrappers.BaseResult[[]dtos.TurbidityAnalysisResponse]
+// @Failure 	400 {object} wrappers.BaseResult[any]
+// @Failure 	403 {object} wrappers.BaseResult[any]
+// @Failure 	404 {object} wrappers.BaseResult[any]
+// @Failure 	500 {object} wrappers.BaseResult[any]
+// @Router 		/water-body-researches/{id}/turbidity-analyses [get]
+func (c *AnalysisController) ListTurbidity(ctx *gin.Context) {
+	waterBodyResearchID, err := uuid.Parse(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, wrappers.NewErrorBaseResult[any]("malformed sampling site ID"))
+		return
+	}
+
+	claims, _ := middlewares.GetTokenClaims(ctx)
+	result := c.analysisService.ListTurbidity(ctx.Request.Context(), waterBodyResearchID, claims)
 	if !result.Success {
 		ctx.JSON(c.statusFor(result.ErrorMessage), wrappers.NewErrorBaseResult[any](*result.ErrorMessage))
 		return
