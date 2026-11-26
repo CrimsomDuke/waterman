@@ -1,19 +1,17 @@
-version: '3.8'
-
 services:
   db_media:
     image: postgres:16-alpine
     container_name: mgs_postgres
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: db_media
+      POSTGRES_USER: ${MGS_DB_USER:-sewojtek}
+      POSTGRES_PASSWORD: ${MGS_DB_PASSWORD:-root}
+      POSTGRES_DB: ${MGS_DB_NAME:-waterman_media_db}
     ports:
       - "5433:5432"
     volumes:
       - postgres_media_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h localhost -p 5432 -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -h localhost -p 5432 -U ${MGS_DB_USER:-sewojtek} -d ${MGS_DB_NAME:-waterman_media_db}"]
       interval: 3s
       timeout: 30s
       retries: 5
@@ -23,15 +21,15 @@ services:
     image: postgres:16-alpine
     container_name: bls_postgres
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: db_waterman
+      POSTGRES_USER: ${BLS_DB_USER:-sewojtek}
+      POSTGRES_PASSWORD: ${BLS_DB_PASSWORD:-root}
+      POSTGRES_DB: ${BLS_DB_NAME:-waterman_db}
     ports:
       - "5434:5432"
     volumes:
       - postgres_waterman_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h localhost -p 5432 -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -h localhost -p 5432 -U ${BLS_DB_USER:-sewojtek} -d ${BLS_DB_NAME:-waterman_db}"]
       interval: 3s
       timeout: 30s
       retries: 5
@@ -42,13 +40,14 @@ services:
       context: ./media-gateway-service
       dockerfile: Dockerfile
     container_name: mgs_service
-    ports:
-      - "5001:5001"
+    restart: unless-stopped
+    expose:
+      - "5001"
     environment:
-      - DATABASE_URL=host=db_media user=postgres password=postgres dbname=db_media port=5432 sslmode=disable
+      - DATABASE_URL=host=db_media user=${MGS_DB_USER:-sewojtek} password=${MGS_DB_PASSWORD:-root} dbname=${MGS_DB_NAME:-waterman_media_db} port=5432 sslmode=disable
       - STORAGE_PATH=/app/local_storage
-      - SERVICE_BASE_URL=http://localhost:5001
-      - PORT=5001
+      - SERVICE_BASE_URL=${MGS_PUBLIC_URL:-http://localhost/media}
+      - PORT=${MGS_PORT:-5001}
     volumes:
       - media_storage_volume:/app/local_storage
     depends_on:
@@ -60,14 +59,56 @@ services:
       context: ./business-logic-service
       dockerfile: Dockerfile
     container_name: bls_service
-    ports:
-      - "5000:5000"
-    env_file:
-      - ./business-logic-service/.env  
+    restart: unless-stopped
+    expose:
+      - "5000"
+    environment:
+      - DATABASE_URL=host=db_waterman user=${BLS_DB_USER:-sewojtek} password=${BLS_DB_PASSWORD:-root} dbname=${BLS_DB_NAME:-waterman_db} port=5432 sslmode=disable
+      - SERVICE_BASE_URL=${BLS_PUBLIC_URL:-http://localhost/api/v1}
+      - PORT=${BLS_PORT:-5000}
+      - MEDIA_GATEWAY_URL=http://media_service:5001
+      - JWT_SECRET=${JWT_SECRET:-change_me_to_a_strong_secret_in_production}
+      - JWT_EXPIRATION=${JWT_EXPIRATION:-160000}
+      - SEED_ADMIN_USERNAME=${SEED_ADMIN_USERNAME:-admin}
+      - SEED_ADMIN_PASSWORD=${SEED_ADMIN_PASSWORD:-admin123}
     depends_on:
       db_waterman:
         condition: service_healthy
+      media_service:
+        condition: service_started
+
+  waterman_admin:
+    build:
+      context: ./waterman-admin
+      dockerfile: Dockerfile
+      args:
+        PUBLIC_WATERMAN_API_URL: ${PUBLIC_WATERMAN_API_URL:-}
+        PUBLIC_MGS_API_URL: ${PUBLIC_MGS_API_URL:-/media}
+    container_name: waterman_admin_frontend
+    restart: unless-stopped
+    expose:
+      - "3000"
+    environment:
+      - HOST=0.0.0.0
+      - PORT=3000
+    depends_on:
+      - business_logic_service
+      - media_service
+
+  nginx:
+    image: nginx:alpine
+    container_name: waterman_proxy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - waterman_admin
+      - business_logic_service
+      - media_service
 
 volumes:
   postgres_media_data:
+  postgres_waterman_data:
   media_storage_volume:

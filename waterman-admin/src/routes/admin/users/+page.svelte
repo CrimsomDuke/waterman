@@ -174,7 +174,7 @@
 						{:else if store.users.length === 0}
 							<tr><td colspan="6" class="text-center text-waterman-muted py-4">No hay usuarios registrados.</td></tr>
 						{:else}
-							{#each store.users as user (user.id)}
+							{#each store.users as user (user.id ?? user.username)}
 								<tr>
 									<td class="fw-semibold">{user.username}</td>
 									<td>{fullName(user)}</td>
