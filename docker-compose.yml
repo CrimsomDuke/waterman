@@ -19,6 +19,24 @@ services:
       retries: 5
       start_period: 30s
 
+  db_waterman:
+    image: postgres:16-alpine
+    container_name: bls_postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: db_waterman
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres_waterman_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -p 5432 -U postgres"]
+      interval: 3s
+      timeout: 30s
+      retries: 5
+      start_period: 30s
+
   media_service:
     build:
       context: ./media-gateway-service
@@ -35,6 +53,19 @@ services:
       - media_storage_volume:/app/local_storage
     depends_on:
       db_media:
+        condition: service_healthy
+
+  business_logic_service:
+    build:
+      context: ./business-logic-service
+      dockerfile: Dockerfile
+    container_name: bls_service
+    ports:
+      - "5000:5000"
+    env_file:
+      - ./business-logic-service/.env  
+    depends_on:
+      db_waterman:
         condition: service_healthy
 
 volumes:
