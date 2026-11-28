@@ -6,7 +6,24 @@ on:
       - master
 
 jobs:
+  test:
+    name: Run Go Unit Tests
+    runs-on: [self-hosted, linux, waterman]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Test business-logic-service
+        working-directory: business-logic-service
+        run: go test ./...
+
+      - name: Test media-gateway-service
+        working-directory: media-gateway-service
+        run: go test ./...
+
   deploy:
+    name: Deploy to Production VM
+    needs: test
     runs-on: [self-hosted, linux, waterman]
     steps:
       - name: Pull latest changes in /opt/waterman
