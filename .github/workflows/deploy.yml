@@ -1,0 +1,26 @@
+name: Deploy Waterman Stack
+
+on:
+  push:
+    branches:
+      - master
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, linux, waterman]
+    steps:
+      - name: Pull latest changes in /opt/waterman
+        working-directory: /opt/waterman
+        run: |
+          git fetch origin main
+          git reset --hard origin/main
+
+      - name: Rebuild and restart Docker Compose stack
+        working-directory: /opt/waterman
+        run: |
+          docker compose up -d --build --remove-orphans
+          docker image prune -f
+
+      - name: Verify running containers
+        working-directory: /opt/waterman
+        run: docker compose ps
