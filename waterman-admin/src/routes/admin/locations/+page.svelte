@@ -68,7 +68,7 @@
 				<div class="card-body p-0">
 					<ul class="list-group list-group-flush">
 						{#if store.loading.departamentos}
-							{#each Array.from({ length: 4 }) as _ (0)}
+							{#each Array.from({ length: 4 }) as _, i (i)}
 								<li class="list-group-item placeholder-glow">
 									<span class="placeholder col-8 bg-secondary-subtle" style="height: 0.8rem;"></span>
 								</li>
@@ -126,7 +126,7 @@
 						{#if !store.selectedDepartamento}
 							<li class="list-group-item text-waterman-muted">Selecciona un departamento primero.</li>
 						{:else if store.loading.municipios}
-							{#each Array.from({ length: 4 }) as _ (0)}
+							{#each Array.from({ length: 4 }) as _, i (i)}
 								<li class="list-group-item placeholder-glow">
 									<span class="placeholder col-8 bg-secondary-subtle" style="height: 0.8rem;"></span>
 								</li>
@@ -134,7 +134,7 @@
 						{:else if store.municipios.length === 0}
 							<li class="list-group-item text-waterman-muted">Aún no hay municipios.</li>
 						{:else}
-							{#each store.municipios as municipio (municipio.id)}
+							{#each store.municipios as municipio }
 								<button
 									type="button"
 									class="list-group-item list-group-item-action"
@@ -187,7 +187,7 @@
 						{#if !store.selectedMunicipio}
 							<li class="list-group-item text-waterman-muted">Selecciona un municipio primero.</li>
 						{:else if store.loading.communities}
-							{#each Array.from({ length: 4 }) as _ (0)}
+							{#each Array.from({ length: 4 }) as _, i (i)}
 								<li class="list-group-item placeholder-glow">
 									<span class="placeholder col-8 bg-secondary-subtle" style="height: 0.8rem;"></span>
 								</li>
