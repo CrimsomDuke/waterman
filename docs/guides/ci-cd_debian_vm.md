@@ -1,6 +1,6 @@
 # Complete Setup Guide: Debian VM, Docker Compose & GitHub Self-Hosted Runner
 
-This guide documents the complete process for provisioning a minimal Debian virtual machine from scratch, configuring SSH, user permissions, Docker Engine, non-interactive Git credentials, and a persistent GitHub Actions self-hosted runner ready for OVA export and deployment on another PC.
+This guide documents the complete process for provisioning a minimal Debian virtual machine from scratch, configuring SSH, user permissions, Docker Engine, non-interactive Git credentials, a two-stage Go test and Docker Compose CI/CD pipeline, and preparing the VM for clean OVA export and deployment on another PC.
 
 ---
 
@@ -9,11 +9,11 @@ This guide documents the complete process for provisioning a minimal Debian virt
 Before installing software inside the guest OS, configure the VM resources in VirtualBox (while the VM is powered off) so Docker builds (Go compilation + Vite/SvelteKit bundling) do not stall or swap to disk:
 
 1. **CPU & Memory (`Settings > System`):**
-   * **Base Memory:** At least **4096 MB (4 GB)** (6144 MB recommended if the host has 16 GB+ RAM).
-   * **Processors:** **2 to 4 CPU cores** (Go compiles packages in parallel across available cores; 1 core serializes builds and causes severe slowdowns).
+   - **Base Memory:** At least **4096 MB (4 GB)** (6144 MB recommended if the host has 16 GB+ RAM).
+   - **Processors:** **2 to 4 CPU cores** (Go compiles packages in parallel across available cores; 1 core serializes builds and causes severe slowdowns).
 2. **Networking (`Settings > Network`):**
-   * **Bridged Adapter:** Gives the VM its own IP address on your local network (ideal for accessing the VM directly from your host PC browser and allowing the GitHub runner to reach `github.com` automatically after moving the VM).
-   * **NAT (Alternative):** If using NAT, configure Port Forwarding rules (`Host Port 80 -> Guest Port 80` and `Host Port 2222 -> Guest Port 22`).
+   - **Bridged Adapter:** Gives the VM its own IP address on your local network (ideal for accessing the VM directly from your host PC browser and allowing the GitHub runner to reach `github.com` automatically after moving the VM).
+   - **NAT (Alternative):** If using NAT, configure Port Forwarding rules (`Host Port 80 -> Guest Port 80` and `Host Port 2222 -> Guest Port 22`).
 
 ---
 
@@ -164,7 +164,7 @@ It must finish cleanly with zero prompts.
 
 ---
 
-## 5. Configure `.env` & Initialize the Docker Stack
+## 5. Configure `.env`, Reverse Proxy & Initialize the Docker Stack
 
 ### 5.1 Create `/opt/waterman/.env`
 Copy the example template and populate your secrets and service URLs before starting any containers (database seeders like `SEED_ADMIN_PASSWORD` only run once when the PostgreSQL volume is initialized for the first time):
@@ -175,18 +175,19 @@ cp .env.example .env
 nano .env
 ```
 
-Key configuration rules for Dockerized Nginx routing:
-* **Browser-facing URLs must be relative** so they work on both `localhost` and the VM's LAN IP without CORS or origin mismatches:
+Key configuration rules for Dockerized Nginx routing and internal vs. public URL separation:
+- **Browser-facing URLs must be relative** so they work identically across `localhost`, LAN IPs, and exported demo VMs without CORS or origin mismatches:
   ```env
   PUBLIC_WATERMAN_API_URL=
   PUBLIC_MGS_API_URL=/media
   MGS_PUBLIC_URL=/media
   ```
-* **Service-to-service URLs must use Docker Compose service names:**
+- **Service-to-service URLs must use internal Docker Compose service names** (used by `business-logic-service` for outbound `POST`/`DELETE` requests to MGS, while JSON responses return `MEDIA_PUBLIC_URL=/media`):
   ```env
   MEDIA_GATEWAY_URL=http://media_service:5001
+  MEDIA_PUBLIC_URL=/media
   ```
-* **Verify resolved variables before starting containers:**
+- **Verify resolved variables before starting containers:**
   ```bash
   docker compose config
   ```
@@ -197,7 +198,7 @@ cd /opt/waterman
 docker compose up -d --build
 docker compose ps
 ```
-*(Note: If you ever change database seed credentials after the initial boot on a fresh dev VM, wipe the volumes and re-seed with `docker compose down -v && docker compose up -d --build`).*
+*(Note: Ensure database containers have `restart: unless-stopped` in `docker-compose.yml` so they recover automatically across VM reboots. If you ever change database seed credentials after the initial boot on a fresh dev VM, wipe the volumes and re-seed with `docker compose down -v && docker compose up -d --build`).*
 
 ---
 
@@ -235,11 +236,25 @@ sudo ./svc.sh status
 ```
 Confirm that `sudo ./svc.sh status` reports `Active: active (running)` and that **Settings > Actions > Runners** on GitHub displays `waterman-debian-vm` with a green **Idle** badge and the `waterman` label.
 
+### 6.3 Troubleshooting a Stuck Self-Hosted Runner Job
+If a workflow job ever hangs during `Post job cleanup` (for example on `git submodule foreach`) and cannot be cancelled from the GitHub UI, restart the worker service and remove any stale Git lock files:
+
+```bash
+cd ~/actions-runner
+sudo ./svc.sh stop
+pkill -f Runner.Worker || true
+find ~/actions-runner/_work/waterman -name "*.lock" -delete
+sudo ./svc.sh start
+sudo ./svc.sh status
+```
+
 ---
 
-## 7. GitHub Actions Deployment Workflow (`.github/workflows/deploy.yml`)
+## 7. GitHub Actions CI/CD Workflow (`.github/workflows/deploy.yml`)
 
-Create `.github/workflows/deploy.yml` in your repository so every push to `master` updates `/opt/waterman` in-place, rebuilds changed images, and preserves database and media volumes:
+Create `.github/workflows/deploy.yml` in your repository with two stages (`test` → `deploy`):
+- **`test`:** Runs the Go unit test suites for both `business-logic-service` and `media-gateway-service` inside isolated Go containers (no host Go toolchain required), with `submodules: false` to prevent post-job git cleanup hangs.
+- **`deploy`:** Executes only if `test` passes, pulling changes into `/opt/waterman`, rebuilding changed images, and preserving database and media volumes.
 
 ```yaml
 name: Deploy Waterman Stack
@@ -250,7 +265,25 @@ on:
       - master
 
 jobs:
+  test:
+    name: Run Go Unit Tests
+    runs-on: [self-hosted, linux, waterman]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+          clean: true
+
+      - name: Test business-logic-service
+        run: docker run --rm -v "$PWD":/workspace -w /workspace/business-logic-service golang:1.23-alpine go test ./...
+
+      - name: Test media-gateway-service
+        run: docker run --rm -v "$PWD":/workspace -w /workspace/media-gateway-service golang:1.23-alpine go test ./...
+
   deploy:
+    name: Deploy to Production VM
+    needs: test
     runs-on: [self-hosted, linux, waterman]
     steps:
       - name: Pull latest changes in /opt/waterman
@@ -272,17 +305,28 @@ jobs:
 
 ---
 
-## 8. Checklist Before Exporting / Moving the VM (OVA)
+## 8. Checklist Before Exporting & Moving the VM (OVA)
 
 1. **Do NOT run `./config.sh remove`:** Leaving the runner configured preserves its credentials and `systemd` service inside the virtual disk so it reconnects automatically on the new host PC.
-2. **Verify auto-start services:**
+2. **Verify auto-start services & cold reboot resilience:**
    ```bash
    sudo systemctl is-enabled docker
    sudo systemctl is-enabled ssh
    cd ~/actions-runner && sudo ./svc.sh status
    ```
-3. **Clean shutdown before export:**
+3. **Prune unused Docker layers and apt caches** to minimize `.ova` file size:
+   ```bash
+   docker system prune -f
+   sudo apt-get clean
+   ```
+4. **Clean shutdown before export** (never export from a saved/paused state):
    ```bash
    sudo shutdown -h now
    ```
-4. **On the destination PC:** Import the `.ova`, verify the network adapter is set to **Bridged Adapter** (or NAT with port forwarding), power on the VM, and access the app via `http://<VM_IP_ADDRESS>/`.
+5. **Eject mounted `.iso` optical drives in VirtualBox before exporting:**
+   - Open **Settings > Storage**.
+   - Click any `VBoxGuestAdditions.iso` optical drive entries and select **Remove Disk from Virtual Drive** (or **Remove Attachment** on the optical drive itself). **Do not** remove your `.vdi` virtual hard disk.
+6. **Export to `.ova` (`File > Export Appliance...`):**
+   - Select the powered-off VM and choose **Open Virtualization Format 2.0** (`.ova`).
+   - Set **MAC Address Policy** to **Include only NAT network adapter MAC addresses** to prevent network interface renaming issues on the target Windows PC.
+7. **On the destination PC:** Import the `.ova`, verify the network adapter is set to **Bridged Adapter** (or NAT with port forwarding), power on the VM, and access the portals via `http://<VM_IP_ADDRESS>/`.
