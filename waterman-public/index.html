@@ -11,6 +11,8 @@
   </head>
   <body x-data="watermanPublic" x-init="init()">
     <script type="module" src="/src/main.js"></script>
+
+
     <!-- Navbar -->
     <nav class="navbar navbar-expand-lg navbar-dark wm-navbar sticky-top">
       <div class="container">
@@ -51,16 +53,18 @@
 
     <main class="container py-5">
       <!-- Backend unreachable alert -->
-      <div class="alert alert-warning d-flex align-items-center gap-2" role="alert" x-show="!loading && error" x-cloak>
-        <i class="bi bi-exclamation-triangle-fill fs-5"></i>
-        <div>
-          <strong>No pudimos conectarnos con el servidor.</strong>
-          <span x-text="error"></span>
+      <template x-if="error">
+        <div class="alert alert-warning d-flex align-items-center gap-2" role="alert">
+          <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+          <div>
+            <strong>No pudimos conectarnos con el servidor.</strong>
+            <span x-text="error"></span>
+          </div>
+          <button class="btn btn-sm btn-outline-dark ms-auto" @click="loadWaterBodies()">
+            <i class="bi bi-arrow-clockwise"></i> Reintentar
+          </button>
         </div>
-        <button class="btn btn-sm btn-outline-dark ms-auto" @click="loadWaterBodies()">
-          <i class="bi bi-arrow-clockwise"></i> Reintentar
-        </button>
-      </div>
+      </template>
 
       <!-- Filters -->
       <section class="wm-filters card shadow-sm border-0 mb-4" x-show="!loading && !error" x-cloak>

@@ -72,6 +72,9 @@ export function watermanPublic() {
       } finally {
         this.loading = false;
       }
+      console.log('Loaded water bodies:', this.bodies);
+      console.log(this.error == '');
+
     },
 
     get filteredBodies() {
