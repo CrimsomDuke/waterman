@@ -115,6 +115,7 @@ type PublicWaterBodySummary struct {
 	CommunityID            uuid.UUID                    `json:"community_id"`
 	Name                   string                       `json:"name"`
 	Type                   string                       `json:"type"`
+	LocationName           string                       `json:"location_name"`
 	Long                   float64                      `json:"long"`
 	Lat                    float64                      `json:"lat"`
 	Width                  *float64                     `json:"width"`
@@ -141,6 +142,7 @@ type PublicWaterBodyDetails struct {
 	CommunityID         uuid.UUID                    `json:"community_id"`
 	Name                string                       `json:"name"`
 	Type                string                       `json:"type"`
+	LocationName        string                       `json:"location_name"`
 	Long                float64                      `json:"long"`
 	Lat                 float64                      `json:"lat"`
 	Width               *float64                     `json:"width"`

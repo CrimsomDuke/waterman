@@ -36,6 +36,33 @@ func (r *publicPortalRepository) ListPublishedWaterBodies() ([]waterbodies.Water
 	return waterBodies, nil
 }
 
+func (r *publicPortalRepository) GetLocationNamesByWaterBody(waterBodyIDs []uuid.UUID) (map[uuid.UUID]string, error) {
+	result := make(map[uuid.UUID]string)
+	if len(waterBodyIDs) == 0 {
+		return result, nil
+	}
+
+	type locationRow struct {
+		WaterBodyID   uuid.UUID `gorm:"column:water_body_id"`
+		CommunityName string    `gorm:"column:community_name"`
+		MunicipioName string    `gorm:"column:municipio_name"`
+	}
+	var rows []locationRow
+	if err := r.db.Table("water_bodies").
+		Select("water_bodies.id AS water_body_id, communities.name AS community_name, municipios.name AS municipio_name").
+		Joins("JOIN communities ON communities.id = water_bodies.community_id").
+		Joins("JOIN municipios ON municipios.id = communities.municipio_id").
+		Where("water_bodies.id IN ?", waterBodyIDs).
+		Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+
+	for _, row := range rows {
+		result[row.WaterBodyID] = row.CommunityName + ", " + row.MunicipioName
+	}
+	return result, nil
+}
+
 // latestTurbidityRow is the flat projection of the most recent published
 // turbidity analysis per water body.
 type latestTurbidityRow struct {

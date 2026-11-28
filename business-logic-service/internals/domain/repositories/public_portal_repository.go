@@ -33,4 +33,8 @@ type IPublicPortalRepository interface {
 	// GetSamplingMediaIDs returns the (distinct) media IDs linked to the
 	// given junction records (images/videos taken during the trips).
 	GetSamplingMediaIDs(ctx context.Context, junctionIDs []uuid.UUID) ([]uuid.UUID, error)
+
+	// GetLocationNamesByWaterBody maps each water body ID to a human-readable
+	// location hint (Community, Municipio) for the public gallery.
+	GetLocationNamesByWaterBody(waterBodyIDs []uuid.UUID) (map[uuid.UUID]string, error)
 }

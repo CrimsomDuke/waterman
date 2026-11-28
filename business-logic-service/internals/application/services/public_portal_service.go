@@ -61,6 +61,16 @@ func (s *publicPortalService) ListWaterBodies(ctx context.Context) wrappers.Base
 		return wrappers.NewErrorBaseResult[[]dtos.PublicWaterBodySummary](fmt.Sprintf("failed to fetch published counts: %v", err))
 	}
 
+	// One query for the location hint (Community, Municipio) per water body.
+	waterBodyIDs := make([]uuid.UUID, 0, len(waterBodies))
+	for i := range waterBodies {
+		waterBodyIDs = append(waterBodyIDs, waterBodies[i].ID)
+	}
+	locationNames, err := s.publicPortalRepo.GetLocationNamesByWaterBody(waterBodyIDs)
+	if err != nil {
+		return wrappers.NewErrorBaseResult[[]dtos.PublicWaterBodySummary](fmt.Sprintf("failed to fetch location names: %v", err))
+	}
+
 	summaries := make([]dtos.PublicWaterBodySummary, 0, len(waterBodies))
 	for i := range waterBodies {
 		wb := &waterBodies[i]
@@ -75,6 +85,7 @@ func (s *publicPortalService) ListWaterBodies(ctx context.Context) wrappers.Base
 			CommunityID:            wb.CommunityID,
 			Name:                   wb.Name,
 			Type:                   string(wb.Type),
+			LocationName:           locationNames[wb.ID],
 			Long:                   wb.Long,
 			Lat:                    wb.Lat,
 			Width:                  wb.Width,
@@ -130,11 +141,18 @@ func (s *publicPortalService) GetWaterBody(ctx context.Context, waterBodyID uuid
 		return wrappers.NewErrorBaseResult[*dtos.PublicWaterBodyDetails](fmt.Sprintf("failed to fetch water body media: %v", err))
 	}
 
+	// Location hint (Community, Municipio) for the detail header.
+	locationNames, err := s.publicPortalRepo.GetLocationNamesByWaterBody([]uuid.UUID{waterBodyID})
+	if err != nil {
+		return wrappers.NewErrorBaseResult[*dtos.PublicWaterBodyDetails](fmt.Sprintf("failed to fetch location names: %v", err))
+	}
+
 	details := &dtos.PublicWaterBodyDetails{
 		ID:            waterBody.ID,
 		CommunityID:   waterBody.CommunityID,
 		Name:          waterBody.Name,
 		Type:          string(waterBody.Type),
+		LocationName:  locationNames[waterBodyID],
 		Long:          waterBody.Long,
 		Lat:           waterBody.Lat,
 		Width:         waterBody.Width,

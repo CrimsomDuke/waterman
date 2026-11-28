@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Waterman · Cuidemos nuestras aguas</title>
+    <meta
+      name="description"
+      content="Portal público de monitoreo y conservación de cuerpos de agua: consulta el estado de calidad del agua de ríos, arroyos, lagos y humedales de tu comunidad."
+    />
+  </head>
+  <body x-data="watermanPublic" x-init="init()">
+    <script type="module" src="/src/main.js"></script>
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark wm-navbar sticky-top">
+      <div class="container">
+        <a class="navbar-brand d-flex align-items-center gap-2" href="/">
+          <i class="bi bi-water fs-4"></i>
+          <span class="fw-bold">Waterman</span>
+          <span class="badge text-bg-light text-primary-emphasis d-none d-sm-inline">Portal Público</span>
+        </a>
+        <span class="navbar-text d-none d-md-flex align-items-center gap-2">
+          <i class="bi bi-shield-check"></i> Datos técnicos verificados en campo
+        </span>
+      </div>
+    </nav>
+
+    <!-- Hero banner -->
+    <header class="wm-hero text-white py-5">
+      <div class="container py-3">
+        <div class="row align-items-center g-4">
+          <div class="col-lg-7">
+            <h1 class="display-5 fw-bold">Cuidemos nuestras aguas</h1>
+            <p class="lead mb-3">
+              El agua es vida. Conoce el estado actual de los ríos, arroyos, lagos y humedales
+              monitoreados por nuestros técnicos de campo, y entérate de cómo está la calidad del
+              agua en tu comunidad.
+            </p>
+            <p class="mb-0 small">
+              <i class="bi bi-info-circle me-1"></i>
+              Cada registro técnico (turbidez y caudal) es levantado por personal especializado y
+              publicado tras su revisión, garantizando datos confiables y trazables.
+            </p>
+          </div>
+          <div class="col-lg-5 text-center">
+            <i class="bi bi-droplet-half wm-hero-icon"></i>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="container py-5">
+      <!-- Backend unreachable alert -->
+      <div class="alert alert-warning d-flex align-items-center gap-2" role="alert" x-show="!loading && error" x-cloak>
+        <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+        <div>
+          <strong>No pudimos conectarnos con el servidor.</strong>
+          <span x-text="error"></span>
+        </div>
+        <button class="btn btn-sm btn-outline-dark ms-auto" @click="loadWaterBodies()">
+          <i class="bi bi-arrow-clockwise"></i> Reintentar
+        </button>
+      </div>
+
+      <!-- Filters -->
+      <section class="wm-filters card shadow-sm border-0 mb-4" x-show="!loading && !error" x-cloak>
+        <div class="card-body">
+          <div class="row g-3 align-items-end">
+            <div class="col-md-5">
+              <label for="filter-search" class="form-label small text-muted">Buscar</label>
+              <div class="input-group">
+                <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                <input
+                  id="filter-search"
+                  type="search"
+                  class="form-control"
+                  placeholder="Nombre del cuerpo de agua o ubicación…"
+                  x-model.debounce.300ms="filters.search"
+                />
+              </div>
+            </div>
+            <div class="col-md-3">
+              <label for="filter-type" class="form-label small text-muted">Tipo</label>
+              <select id="filter-type" class="form-select" x-model="filters.type">
+                <option value="">Todos los tipos</option>
+                <template x-for="type in availableTypes" :key="type">
+                  <option :value="type" x-text="typeLabel(type)"></option>
+                </template>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label for="filter-status" class="form-label small text-muted">Estado del agua</label>
+              <select id="filter-status" class="form-select" x-model="filters.status">
+                <option value="">Todos los estados</option>
+                <option value="optima">Óptima</option>
+                <option value="aceptable">Aceptable</option>
+                <option value="turbia">Turbia</option>
+                <option value="muy-turbia">Muy turbia</option>
+                <option value="sin-muestreos">Sin muestreos</option>
+              </select>
+            </div>
+            <div class="col-md-1 text-md-end">
+              <button class="btn btn-outline-secondary w-100" title="Limpiar filtros" @click="filters = { search: '', type: '', status: '' }">
+                <i class="bi bi-x-circle"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Loading placeholders -->
+      <section x-show="loading" x-cloak>
+        <div class="row g-4">
+          <template x-for="i in 6" :key="i">
+            <div class="col-12 col-sm-6 col-lg-4">
+              <div class="card wm-card" aria-hidden="true">
+                <div class="wm-cover-placeholder placeholder-glow">
+                  <span class="placeholder col-12 h-100 d-block"></span>
+                </div>
+                <div class="card-body">
+                  <h5 class="card-title placeholder-glow"><span class="placeholder col-7"></span></h5>
+                  <p class="card-text placeholder-glow">
+                    <span class="placeholder col-4"></span>
+                    <span class="placeholder col-5 ms-1"></span>
+                  </p>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+      </section>
+
+      <!-- Gallery -->
+      <section x-show="!loading && !error" x-cloak>
+        <!-- Empty state -->
+        <div class="text-center py-5" x-show="filteredBodies.length === 0">
+          <i class="bi bi-binoculars display-3 text-secondary"></i>
+          <h4 class="mt-3">No encontramos cuerpos de agua con esos filtros</h4>
+          <p class="text-muted mb-0">
+            Prueba con otro término de búsqueda o restablece los filtros. Pronto publicaremos más
+            cuerpos de agua monitoreados.
+          </p>
+        </div>
+
+        <div class="row g-4">
+          <template x-for="body in filteredBodies" :key="body.id">
+            <div class="col-12 col-sm-6 col-lg-4">
+              <div class="card wm-card h-100 shadow-sm">
+                <!-- Cover image with fallback -->
+                <div class="wm-cover">
+                  <img
+                    x-show="coverUrl(body)"
+                    :src="coverUrl(body)"
+                    :alt="`Imagen de ${body.name}`"
+                    loading="lazy"
+                    @error="$el.style.display = 'none'"
+                  />
+                  <div class="wm-cover-fallback" x-show="!coverUrl(body)">
+                    <i class="bi bi-image"></i>
+                    <span class="small d-block mt-1">Sin imagen disponible</span>
+                  </div>
+                  <span class="badge wm-status-badge" :class="statusBadgeClass(body)" x-text="statusText(body)"></span>
+                </div>
+                <div class="card-body d-flex flex-column">
+                  <h5 class="card-title fw-bold mb-1" x-text="body.name"></h5>
+                  <p class="text-muted small mb-2">
+                    <i class="bi bi-geo-alt me-1"></i>
+                    <span x-text="body.location_name || 'Ubicación'"></span>
+                  </p>
+                  <div class="mt-auto d-flex justify-content-between align-items-center">
+                    <span class="badge text-bg-light text-dark border">
+                      <i class="bi bi-water me-1"></i><span x-text="typeLabel(body.type)"></span>
+                    </span>
+                    <button class="btn btn-sm btn-primary" @click="openDetail(body)">
+                      Ver detalles y muestreos
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+      </section>
+    </main>
+
+    <!-- Detail modal -->
+    <div class="modal fade" id="detailModal" tabindex="-1" aria-hidden="true" @hidden.bs.modal="resetDetail()">
+      <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content" x-show="detail">
+          <template x-if="detail">
+            <div>
+              <div class="modal-header wm-modal-header text-white">
+                <div>
+                  <h4 class="modal-title fw-bold mb-0" x-text="detail.name"></h4>
+                  <div class="small">
+                    <i class="bi bi-geo-alt me-1"></i><span x-text="detail.location_name || 'Ubicación'"></span>
+                    <span class="mx-2">·</span>
+                    <i class="bi bi-water me-1"></i><span x-text="typeLabel(detail.type)"></span>
+                  </div>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                  <span class="badge" :class="statusBadgeClass(detail)" x-text="statusText(detail)"></span>
+                  <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+              </div>
+
+              <div class="modal-body">
+                <!-- Loading skeleton -->
+                <div x-show="detailLoading" x-cloak class="py-5 text-center">
+                  <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Cargando…</span>
+                  </div>
+                  <p class="text-muted mt-3">Cargando galería y registros técnicos…</p>
+                </div>
+
+                <!-- Detail error -->
+                <div class="alert alert-danger" x-show="detailError" x-cloak>
+                  <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                  <span x-text="detailError"></span>
+                </div>
+
+                <div x-show="!detailLoading && !detailError" x-cloak>
+                  <!-- Galería Multimedia -->
+                  <section class="mb-4">
+                    <h5 class="fw-bold mb-3"><i class="bi bi-images me-2"></i>Galería Multimedia</h5>
+                    <p class="text-muted small mb-3" x-show="galleryItems.length === 0">
+                      Aún no hay imágenes o videos publicados para este cuerpo de agua.
+                    </p>
+                    <div class="row g-3">
+                      <template x-for="(media, index) in galleryItems" :key="media.id || index">
+                        <div class="col-6 col-md-4 col-lg-3">
+                          <div class="wm-gallery-item" @click="!media.isVideo && openLightbox(media)">
+                            <video
+                              x-show="media.isVideo"
+                              :src="mediaSrc(media)"
+                              controls
+                              preload="metadata"
+                              class="w-100"
+                            ></video>
+                            <img
+                              x-show="!media.isVideo"
+                              :src="mediaSrc(media)"
+                              :alt="`Registro multimedia ${index + 1}`"
+                              loading="lazy"
+                              class="w-100"
+                            />
+                          </div>
+                        </div>
+                      </template>
+                    </div>
+                  </section>
+
+                  <hr />
+
+                  <!-- Historial de Registros Técnicos -->
+                  <section>
+                    <h5 class="fw-bold mb-3"><i class="bi bi-clipboard2-pulse me-2"></i>Historial de Registros Técnicos</h5>
+
+                    <!-- Published research articles -->
+                    <template x-for="research in detail.published_researches || []" :key="research.id">
+                      <div class="alert alert-light border" x-show="research.information_article">
+                        <i class="bi bi-journal-text me-1 text-primary"></i>
+                        <strong>Nota técnica:</strong>
+                        <span x-text="research.information_article"></span>
+                      </div>
+                    </template>
+
+                    <p class="text-muted small mb-3" x-show="sampleRows.length === 0">
+                      Este cuerpo de agua todavía no tiene registros técnicos publicados.
+                    </p>
+
+                    <div class="table-responsive" x-show="sampleRows.length > 0">
+                      <table class="table table-hover align-middle">
+                        <thead class="table-light">
+                          <tr>
+                            <th>Fecha</th>
+                            <th>Tipo</th>
+                            <th>Valor</th>
+                            <th>Estado del agua</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <template x-for="(row, index) in sampleRows" :key="index">
+                            <tr>
+                              <td x-text="formatDate(row.date)"></td>
+                              <td>
+                                <span
+                                  class="badge"
+                                  :class="row.kind === 'turbidez' ? 'text-bg-info' : 'text-bg-primary'"
+                                >
+                                  <i class="bi" :class="row.kind === 'turbidez' ? 'bi-droplet' : 'bi-water'"></i>
+                                  <span x-text="row.kind === 'turbidez' ? 'Turbidez' : 'Caudal'"></span>
+                                </span>
+                              </td>
+                              <td>
+                                <template x-if="row.kind === 'turbidez'">
+                                  <span><strong x-text="row.ntu"></strong> NTU</span>
+                                </template>
+                                <template x-if="row.kind === 'caudal'">
+                                  <span>
+                                    <strong x-text="row.flow"></strong> m³/s
+                                    <span class="text-muted small">
+                                      (A = <span x-text="row.section"></span> m² ·
+                                      V = <span x-text="row.speed"></span> m/s)
+                                    </span>
+                                  </span>
+                                </template>
+                              </td>
+                              <td>
+                                <template x-if="row.kind === 'turbidez'">
+                                  <span class="badge" :class="statusBadgeClass({ latest_ntu: row.ntu })" x-text="row.status"></span>
+                                </template>
+                                <template x-if="row.kind === 'caudal'">
+                                  <span class="text-muted">—</span>
+                                </template>
+                              </td>
+                            </tr>
+                          </template>
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+                </div>
+              </div>
+
+              <div class="modal-footer">
+                <button class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                  <i class="bi bi-arrow-left me-1"></i>Volver a la galería
+                </button>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+    </div>
+
+    <!-- Lightbox -->
+    <div class="wm-lightbox" x-show="lightboxUrl" x-cloak @click="closeLightbox()">
+      <button type="button" class="btn-close btn-close-white" aria-label="Cerrar" @click="closeLightbox()"></button>
+      <img :src="lightboxUrl" alt="Vista ampliada" />
+    </div>
+
+    <!-- Footer -->
+    <footer class="wm-footer text-white py-4 mt-5">
+      <div class="container d-flex flex-column flex-md-row justify-content-between align-items-center gap-2">
+        <div>
+          <i class="bi bi-water me-1"></i>
+          <strong>Waterman</strong> — Monitoreo comunitario del agua · Datos con fines informativos y
+          de concientización ambiental.
+        </div>
+        <div class="small opacity-75" x-show="node" x-cloak>
+          <i class="bi bi-hdd-network me-1"></i>Nodo: <span x-text="node"></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -95,6 +95,40 @@ services:
       - business_logic_service
       - media_service
 
+  waterman_public_a:
+    build:
+      context: ./waterman-public
+      dockerfile: Dockerfile
+      args:
+        VITE_WATERMAN_API_URL: ${PUBLIC_WATERMAN_API_URL:-}
+        VITE_MGS_API_URL: ${PUBLIC_MGS_API_URL:-/media}
+    container_name: waterman_public_frontend_a
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    environment:
+      - INSTANCE_NAME=PUBLICO-A
+    depends_on:
+      - business_logic_service
+      - media_service
+
+  waterman_public_b:
+    build:
+      context: ./waterman-public
+      dockerfile: Dockerfile
+      args:
+        VITE_WATERMAN_API_URL: ${PUBLIC_WATERMAN_API_URL:-}
+        VITE_MGS_API_URL: ${PUBLIC_MGS_API_URL:-/media}
+    container_name: waterman_public_frontend_b
+    restart: unless-stopped
+    ports:
+      - "8081:80"
+    environment:
+      - INSTANCE_NAME=PUBLICO-B
+    depends_on:
+      - business_logic_service
+      - media_service
+
   nginx:
     image: nginx:alpine
     container_name: waterman_proxy

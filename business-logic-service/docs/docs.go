@@ -2017,6 +2017,62 @@ const docTemplate = `{
             }
         },
         "/water-body-researches/{id}/flow-analyses": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns every Flow Analysis recorded on a sampling site. Admins may list any; technicians only the trips assigned to them.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Analyses"
+                ],
+                "summary": "List the Flow Analyses of a sampling site (Owner or Admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "WaterBodyResearch ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-array_dtos_FlowAnalysisResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    }
+                }
+            },
             "post": {
                 "security": [
                     {
@@ -2330,6 +2386,62 @@ const docTemplate = `{
             }
         },
         "/water-body-researches/{id}/turbidity-analyses": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns every Turbidity Analysis recorded on a sampling site. Admins may list any; technicians only the trips assigned to them.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Analyses"
+                ],
+                "summary": "List the Turbidity Analyses of a sampling site (Owner or Admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "WaterBodyResearch ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-array_dtos_TurbidityAnalysisResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/wrappers.BaseResult-any"
+                        }
+                    }
+                }
+            },
             "post": {
                 "security": [
                     {
@@ -2766,6 +2878,9 @@ const docTemplate = `{
                 "lat": {
                     "type": "number"
                 },
+                "location_name": {
+                    "type": "string"
+                },
                 "long": {
                     "type": "number"
                 },
@@ -2817,6 +2932,9 @@ const docTemplate = `{
                     "type": "number"
                 },
                 "latest_sample_date": {
+                    "type": "string"
+                },
+                "location_name": {
                     "type": "string"
                 },
                 "long": {
@@ -3144,6 +3262,23 @@ const docTemplate = `{
                 }
             }
         },
+        "wrappers.BaseResult-array_dtos_FlowAnalysisResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dtos.FlowAnalysisResponse"
+                    }
+                },
+                "errorMessage": {
+                    "type": "string"
+                },
+                "success": {
+                    "type": "boolean"
+                }
+            }
+        },
         "wrappers.BaseResult-array_dtos_PublicWaterBodySummary": {
             "type": "object",
             "properties": {
@@ -3151,6 +3286,23 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/dtos.PublicWaterBodySummary"
+                    }
+                },
+                "errorMessage": {
+                    "type": "string"
+                },
+                "success": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "wrappers.BaseResult-array_dtos_TurbidityAnalysisResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dtos.TurbidityAnalysisResponse"
                     }
                 },
                 "errorMessage": {
