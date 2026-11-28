@@ -4,6 +4,7 @@ import (
 	"log"
 	"os"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
@@ -36,7 +37,11 @@ func main() {
 	}
 
 	port := getEnv("PORT", "5000")
-	mediaGatewayURL := getEnv("MEDIA_GATEWAY_URL", "http://localhost:5001")
+	mediaGatewayURL := getEnv("MEDIA_GATEWAY_URL", "/")
+	mediaPublicURL := strings.TrimRight(os.Getenv("MEDIA_PUBLIC_URL"), "/") // browser: /media
+	if mediaPublicURL == "" {
+		mediaPublicURL = "/media"
+	}
 	// Base URL exposed to clients for consuming media directly from the MGS
 	// (falls back to the internal MEDIA_GATEWAY_URL).
 	mgsPublicURL := getEnv("MGS_PUBLIC_URL", mediaGatewayURL)
@@ -77,7 +82,7 @@ func main() {
 	waterBodyResearchRepo := repositories.NewWaterBodyResearchRepository(gormDB)
 	publicPortalRepo := repositories.NewPublicPortalRepository(gormDB)
 	tokenService := infraservices.NewTokenService(jwtSecret, jwtExpirationSeconds)
-	mediaService := infraservices.NewMediaService(mediaGatewayURL)
+	mediaService := infraservices.NewMediaService(mediaPublicURL)
 
 	// Application Layer
 	authService := services.NewAuthService(userRepo, roleRepo, researcherRepo, tokenService)
