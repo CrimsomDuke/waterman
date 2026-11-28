@@ -15,6 +15,7 @@ type UploadedMediaResponse struct {
 	MimeType      string    `json:"mime_type"`
 	FileSizeBytes int64     `json:"file_size_bytes"`
 	CreatedAt     time.Time `json:"created_at"`
+	URL           string    `json:"url"`
 }
 
 // LinkMediaRequest is the payload that associates already-uploaded MGS media

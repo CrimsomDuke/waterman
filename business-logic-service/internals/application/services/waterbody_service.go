@@ -43,22 +43,22 @@ type waterBodyService struct {
 	waterBodyRepo domrepos.IWaterBodyRepository
 	locationRepo  domrepos.ILocationRepository
 	mediaService  domservices.MediaService
-	// mgsPublicURL is the base URL exposed to clients so they can consume the
+	// mediaPublicURL is the base URL exposed to clients so they can consume the
 	// media bytes directly from the MGS (the BLS never serves them).
-	mgsPublicURL string
+	mediaPublicURL string
 }
 
 func NewWaterBodyService(
 	waterBodyRepo domrepos.IWaterBodyRepository,
 	locationRepo domrepos.ILocationRepository,
 	mediaService domservices.MediaService,
-	mgsPublicURL string,
+	mediaPublicURL string,
 ) IWaterBodyService {
 	return &waterBodyService{
-		waterBodyRepo: waterBodyRepo,
-		locationRepo:  locationRepo,
-		mediaService:  mediaService,
-		mgsPublicURL:  strings.TrimRight(mgsPublicURL, "/"),
+		waterBodyRepo:  waterBodyRepo,
+		locationRepo:   locationRepo,
+		mediaService:   mediaService,
+		mediaPublicURL: strings.TrimRight(mediaPublicURL, "/"),
 	}
 }
 
@@ -226,7 +226,7 @@ func (s *waterBodyService) GetMedia(ctx context.Context, waterBodyID uuid.UUID) 
 // buildMediaURL builds the MGS streaming URL for a media file. The MGS serves
 // the binary content directly; the BLS only exposes references.
 func (s *waterBodyService) buildMediaURL(mediaID uuid.UUID) string {
-	return fmt.Sprintf("%s/api/v1/media/%s", s.mgsPublicURL, mediaID)
+	return fmt.Sprintf("%s/api/v1/media/%s", s.mediaPublicURL, mediaID)
 }
 
 func (s *waterBodyService) LinkMedia(ctx context.Context, waterBodyID uuid.UUID, request dtos.LinkMediaRequest) wrappers.BaseResult[*dtos.WaterBodyMediaListResponse] {

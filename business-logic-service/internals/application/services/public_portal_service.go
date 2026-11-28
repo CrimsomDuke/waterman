@@ -25,20 +25,20 @@ type IPublicPortalService interface {
 type publicPortalService struct {
 	publicPortalRepo domrepos.IPublicPortalRepository
 	waterBodyRepo    domrepos.IWaterBodyRepository
-	// mgsPublicURL is the base URL exposed to clients so they can consume the
+	// mediaPublicURL is the base URL exposed to clients so they can consume the
 	// media bytes directly from the MGS (the BLS never serves them).
-	mgsPublicURL string
+	mediaPublicURL string
 }
 
 func NewPublicPortalService(
 	publicPortalRepo domrepos.IPublicPortalRepository,
 	waterBodyRepo domrepos.IWaterBodyRepository,
-	mgsPublicURL string,
+	mediaPublicURL string,
 ) IPublicPortalService {
 	return &publicPortalService{
 		publicPortalRepo: publicPortalRepo,
 		waterBodyRepo:    waterBodyRepo,
-		mgsPublicURL:     mgsPublicURL,
+		mediaPublicURL:   mediaPublicURL,
 	}
 }
 
@@ -204,7 +204,7 @@ func (s *publicPortalService) buildMediaList(mediaIDs []uuid.UUID) []dtos.WaterB
 	for _, mediaID := range mediaIDs {
 		items = append(items, dtos.WaterBodyMediaItemResponse{
 			ID:  mediaID,
-			URL: fmt.Sprintf("%s/api/v1/media/%s", s.mgsPublicURL, mediaID),
+			URL: fmt.Sprintf("%s/api/v1/media/%s", s.mediaPublicURL, mediaID),
 		})
 	}
 	return items

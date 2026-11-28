@@ -37,14 +37,18 @@ func main() {
 	}
 
 	port := getEnv("PORT", "5000")
-	mediaGatewayURL := getEnv("MEDIA_GATEWAY_URL", "/")
-	mediaPublicURL := strings.TrimRight(os.Getenv("MEDIA_PUBLIC_URL"), "/") // browser: /media
+
+	// Internal (server-to-server) URL of the MGS: used exclusively by the
+	// infrastructure HTTP client for uploads/deletes.
+	mediaGatewayURL := getEnv("MEDIA_GATEWAY_URL", "http://localhost:5001")
+
+	// Public (browser-facing) media URL prefix: used exclusively by the
+	// presentation layer when building media URL fields in JSON responses.
+	mediaPublicURL := strings.TrimRight(os.Getenv("MEDIA_PUBLIC_URL"), "/")
 	if mediaPublicURL == "" {
 		mediaPublicURL = "/media"
 	}
-	// Base URL exposed to clients for consuming media directly from the MGS
-	// (falls back to the internal MEDIA_GATEWAY_URL).
-	mgsPublicURL := getEnv("MGS_PUBLIC_URL", mediaGatewayURL)
+
 	jwtSecret := os.Getenv("JWT_SECRET")
 	jwtExpirationSeconds := parseSeconds(getEnv("JWT_EXPIRATION", "3600"), 3600)
 	seedAdminUsername := os.Getenv("SEED_ADMIN_USERNAME")
@@ -82,18 +86,18 @@ func main() {
 	waterBodyResearchRepo := repositories.NewWaterBodyResearchRepository(gormDB)
 	publicPortalRepo := repositories.NewPublicPortalRepository(gormDB)
 	tokenService := infraservices.NewTokenService(jwtSecret, jwtExpirationSeconds)
-	mediaService := infraservices.NewMediaService(mediaPublicURL)
+	mediaService := infraservices.NewMediaService(mediaGatewayURL)
 
 	// Application Layer
 	authService := services.NewAuthService(userRepo, roleRepo, researcherRepo, tokenService)
 	userService := services.NewUserService(userRepo, roleRepo, researcherRepo)
 	locationService := services.NewLocationService(locationRepo)
-	mediaFileService := services.NewMediaFileService(mediaService)
-	waterBodyService := services.NewWaterBodyService(waterBodyRepo, locationRepo, mediaService, mgsPublicURL)
+	mediaFileService := services.NewMediaFileService(mediaService, mediaPublicURL)
+	waterBodyService := services.NewWaterBodyService(waterBodyRepo, locationRepo, mediaService, mediaPublicURL)
 	fieldResearchService := services.NewFieldResearchService(fieldResearchRepo, researcherRepo, userRepo, waterBodyRepo)
 	analysisService := services.NewAnalysisService(flowAnalysisRepo, turbidityAnalysisRepo, waterBodyResearchRepo)
-	waterBodyResearchService := services.NewWaterBodyResearchService(waterBodyResearchRepo, mediaService, mgsPublicURL)
-	publicPortalService := services.NewPublicPortalService(publicPortalRepo, waterBodyRepo, mgsPublicURL)
+	waterBodyResearchService := services.NewWaterBodyResearchService(waterBodyResearchRepo, mediaService, mediaPublicURL)
+	publicPortalService := services.NewPublicPortalService(publicPortalRepo, waterBodyRepo, mediaPublicURL)
 
 	// Presentation Layer
 	authMiddleware := middlewares.NewAuthMiddleware(tokenService)

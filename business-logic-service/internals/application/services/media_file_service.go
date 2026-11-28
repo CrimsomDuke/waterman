@@ -20,11 +20,15 @@ type IMediaFileService interface {
 
 type mediaFileService struct {
 	mediaService domservices.MediaService
+	// mediaPublicURL is the browser-facing media URL prefix used to build the
+	// access URL returned to clients (never used for server-to-server calls).
+	mediaPublicURL string
 }
 
-func NewMediaFileService(mediaService domservices.MediaService) IMediaFileService {
+func NewMediaFileService(mediaService domservices.MediaService, mediaPublicURL string) IMediaFileService {
 	return &mediaFileService{
-		mediaService: mediaService,
+		mediaService:   mediaService,
+		mediaPublicURL: mediaPublicURL,
 	}
 }
 
@@ -44,5 +48,6 @@ func (s *mediaFileService) Upload(ctx context.Context, fileStream io.Reader, fil
 		MimeType:      mimeType,
 		FileSizeBytes: fileSize,
 		CreatedAt:     time.Now(),
+		URL:           fmt.Sprintf("%s/api/v1/media/%s", s.mediaPublicURL, metadata.ID),
 	})
 }

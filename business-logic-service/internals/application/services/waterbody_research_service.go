@@ -31,20 +31,20 @@ type IWaterBodyResearchService interface {
 type waterBodyResearchService struct {
 	waterBodyResearchRepo domrepos.IWaterBodyResearchRepository
 	mediaService          domservices.MediaService
-	// mgsPublicURL is the base URL exposed to clients so they can consume the
+	// mediaPublicURL is the base URL exposed to clients so they can consume the
 	// media bytes directly from the MGS (the BLS never serves them).
-	mgsPublicURL string
+	mediaPublicURL string
 }
 
 func NewWaterBodyResearchService(
 	waterBodyResearchRepo domrepos.IWaterBodyResearchRepository,
 	mediaService domservices.MediaService,
-	mgsPublicURL string,
+	mediaPublicURL string,
 ) IWaterBodyResearchService {
 	return &waterBodyResearchService{
 		waterBodyResearchRepo: waterBodyResearchRepo,
 		mediaService:          mediaService,
-		mgsPublicURL:          mgsPublicURL,
+		mediaPublicURL:        mediaPublicURL,
 	}
 }
 
@@ -126,7 +126,7 @@ func (s *waterBodyResearchService) UnlinkMedia(ctx context.Context, waterBodyRes
 // buildMediaURL builds the MGS streaming URL for a media file. The MGS serves
 // the binary content directly; the BLS only exposes references.
 func (s *waterBodyResearchService) buildMediaURL(mediaID uuid.UUID) string {
-	return fmt.Sprintf("%s/api/v1/media/%s", s.mgsPublicURL, mediaID)
+	return fmt.Sprintf("%s/api/v1/media/%s", s.mediaPublicURL, mediaID)
 }
 
 // ---------- Review & Publishing (BDD §7, Admin-only) ----------
