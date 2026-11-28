@@ -12,8 +12,8 @@ jobs:
       - name: Pull latest changes in /opt/waterman
         working-directory: /opt/waterman
         run: |
-          git fetch origin main
-          git reset --hard origin/main
+          git fetch origin master
+          git reset --hard origin/master
 
       - name: Rebuild and restart Docker Compose stack
         working-directory: /opt/waterman
