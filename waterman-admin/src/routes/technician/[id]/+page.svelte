@@ -38,8 +38,9 @@
 		return section !== null && Number.isFinite(v) && v > 0 ? flowRate(section, v) : null;
 	});
 	const quality = $derived.by(() => {
-		const value = Number(ntu);
-		return Number.isFinite(value) && ntu.trim() !== '' && value >= 0 ? turbidityQualityStatus(value) : null;
+		const raw = String(ntu ?? '').trim();
+		const value = Number(raw);
+		return raw !== '' && Number.isFinite(value) && value >= 0 ? turbidityQualityStatus(value) : null;
 	});
 
 	function openFlow(researchId: string, entry: FlowAnalysisResponse | null = null): void {
@@ -102,7 +103,7 @@
 			}
 		} else if (modalMode === 'turbidity') {
 			const value = Number(ntu);
-			if (!(value >= 0) || ntu.trim() === '') {
+			if (!(value >= 0) || String(ntu ?? '').trim() === '') {
 				error = 'Ingresa un valor NTU válido.';
 			} else if (editingTurbidity) {
 				error = await store.updateTurbidity(modalResearchId, editingTurbidity.id, { ntu: value });

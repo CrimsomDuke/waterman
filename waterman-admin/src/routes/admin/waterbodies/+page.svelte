@@ -110,8 +110,8 @@
 			return;
 		}
 
-		const width = formWidth.trim() === '' ? null : Number(formWidth);
-		const height = formHeight.trim() === '' ? null : Number(formHeight);
+		const width = formWidth === '' ? null : Number(formWidth);
+		const height = formHeight === '' ? null : Number(formHeight);
 		if (width !== null && (Number.isNaN(width) || width <= 0)) {
 			formError = 'El ancho debe ser un número positivo.';
 			return;
@@ -125,7 +125,7 @@
 		formError = null;
 		const error = editing
 			? await store.update(editing.id, {
-					name: formName.trim(),
+					name: formName,
 					type: formType,
 					lat: formLat,
 					long: formLong,
@@ -135,7 +135,7 @@
 				})
 			: await store.create({
 					community_id: locations.selectedCommunity.id,
-					name: formName.trim(),
+					name: formName,
 					type: formType,
 					lat: formLat,
 					long: formLong,
