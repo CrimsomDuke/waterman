@@ -1,0 +1,24 @@
+{
+  "name": "waterman-public",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "alpinejs": "^3.17.5",
+    "bootstrap": "^5.3.9",
+    "bootstrap-icons": "^1.13.2"
+  },
+  "devDependencies": {
+    "vite": "^8.4.0"
+  }
+}
